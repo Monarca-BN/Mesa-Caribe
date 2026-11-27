@@ -16,7 +16,7 @@
 .ops-shell aside nav a.active { background:#ffffff16; border-radius:9px; }
 .ops-card .report-row small { white-space:normal; overflow-wrap:anywhere; }
 
-.program-nav + .partner-shell { padding-bottom:82px; }
+.program-nav + .partner-shell { padding-bottom:calc(82px + env(safe-area-inset-bottom, 0px)); }
 .partner-shell > .mobile-header { display:flex; max-width:940px; margin-inline:auto; }
 .partner-shell .mobile-header .secondary-action { min-width:40px; }
 .partner-ui { color:var(--ink); }

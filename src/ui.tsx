@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DependencyList, ReactNode } from 'react'
 import { AlertCircle, LoaderCircle, X } from 'lucide-react'
+import { useLocale } from './locale'
 
 export function message(error: unknown) {
   if (error instanceof Error) return error.message
@@ -24,19 +25,22 @@ export function useLoad<T>(loader: () => Promise<T>, dependencies: DependencyLis
   return { ...state, reload }
 }
 
-export function Loading({ children = 'Cargando…' }: { children?: ReactNode }) {
-  return <div className="notice" role="status"><LoaderCircle className="spin" size={18} />{children}</div>
+export function Loading({ children }: { children?: ReactNode }) {
+  const { t } = useLocale()
+  return <div className="notice" role="status"><LoaderCircle className="spin" size={18} />{children ?? t('Cargando…')}</div>
 }
 
 export function ErrorNotice({ text, retry }: { text: string; retry?: () => void }) {
+  const { t } = useLocale()
   return <div className="notice error" role="alert">
-    <AlertCircle size={19} /> <span>{text}</span>{retry && <button className="text-action" onClick={retry}>Reintentar</button>}
+    <AlertCircle size={19} /> <span>{t(text)}</span>{retry && <button className="text-action" onClick={retry}>{t('Reintentar')}</button>}
   </div>
 }
 
 export function Modal({ title, onClose, children, wide = false }: {
   title: string; onClose: () => void; children: ReactNode; wide?: boolean
 }) {
+  const { t } = useLocale()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
@@ -47,7 +51,7 @@ export function Modal({ title, onClose, children, wide = false }: {
     onCancel={event => { event.preventDefault(); onClose() }}
     onClick={event => { if (event.target === ref.current) onClose() }}>
     <article className="dialog-content">
-      <button className="icon-button dialog-close" onClick={onClose} aria-label="Cerrar"><X size={21} /></button>
+      <button className="icon-button dialog-close" onClick={onClose} aria-label={t('Cerrar')}><X size={21} /></button>
       {children}
     </article>
   </dialog>

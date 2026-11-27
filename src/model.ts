@@ -159,8 +159,8 @@ export function saturdayChoices() {
   return Array.from({ length: 5 }, (_, i) => shiftDate(saturday, i * 7))
 }
 
-export function dateText(date: string) {
-  return shortDate.format(new Date(`${date}T12:00:00Z`))
+export function dateText(date: string, locale = 'es-CO') {
+  return (locale === 'es-CO' ? shortDate : new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric', month: 'short' })).format(new Date(`${date}T12:00:00Z`))
 }
 
 export function updatedText(iso: string, locale = 'es-CO') {
