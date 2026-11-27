@@ -1,71 +1,39 @@
 import { upcomingWeekend } from './model'
 import type { FoodEvent, FoodRoute, Merchant, Product, ProductInput, Report, ReportInput, ReportStatus } from './model'
+import { referenceDishes, referenceRoutes } from './prototype'
 
-const vendorList: Merchant[] = [
-  {
-    id: 'plaza', name: 'Fritos de la Plaza', municipality: 'Barranquilla', neighborhood: 'Centro',
-    address: 'Centro, Barranquilla', kind: 'Puesto de plaza', access: 'A nivel de calle',
-    payment: 'Efectivo · Nequi', is_published: true,
-  },
-  {
-    id: 'sole', name: 'Fogón Soledeño', municipality: 'Soledad', neighborhood: 'Centro',
-    address: 'Centro, Soledad', kind: 'Cocina familiar', access: 'Entrada sin escalón',
-    payment: 'Efectivo', is_published: true,
-  },
-  {
-    id: 'patio', name: 'El Patio del Sabor', municipality: 'Barranquilla', neighborhood: 'Barrio Abajo',
-    address: 'Barrio Abajo, Barranquilla', kind: 'Cocina familiar', access: 'Por confirmar',
-    payment: 'Efectivo · tarjeta', is_published: true,
-  },
-]
+const fixtureMerchantId = (position: number) => `figma-merchant-${position}`
+const fixtureProductId = (position: number) => `figma-product-${position}`
+
+const vendorList: Merchant[] = referenceDishes.map(dish => ({
+  id: fixtureMerchantId(dish.id), name: dish.business, municipality: dish.city, neighborhood: dish.barrio,
+  address: `${dish.barrio}, ${dish.city}`, kind: dish.businessType, access: dish.access,
+  payment: dish.payment, is_published: true, is_example: true,
+}))
 
 function seedProducts(): Product[] {
   const { saturday } = upcomingWeekend()
-  const updated = new Date().toISOString()
-  return [
-    {
-      id: 'arepa', merchant_id: 'plaza', merchant: vendorList[0], name: 'Arepa de huevo', name_en: 'Fried egg arepa',
-      description: 'Masa de maíz dorada y crujiente, con huevo en el centro.',
-      description_en: 'A crispy fried corn arepa with an egg inside.',
-      price_cop: 6000, hours_text: '07:00–11:30', status: 'available', weekend_date: saturday,
-      weekend_days: 'sat', photo_key: 'arepa', updated_at: updated,
-    },
-    {
-      id: 'butifarra', merchant_id: 'sole', merchant: vendorList[1], name: 'Butifarra soledeña', name_en: 'Soledad-style sausages',
-      description: 'Butifarras con limón y bollo de yuca para acompañar.',
-      description_en: 'Small local sausages with lime and steamed cassava.',
-      price_cop: 12000, hours_text: '09:00–14:00', status: 'available', weekend_date: saturday,
-      weekend_days: 'both', photo_key: 'butifarra', updated_at: updated,
-    },
-    {
-      id: 'chicharron', merchant_id: 'patio', merchant: vendorList[2], name: 'Chicharrón con yuca', name_en: 'Crispy pork belly with yuca',
-      description: 'Chicharrón recién hecho con yuca cocida y limón.',
-      description_en: 'Fresh crispy pork belly with boiled cassava and lime.',
-      price_cop: 18000, hours_text: '12:00–16:00', status: 'available', weekend_date: saturday,
-      weekend_days: 'sun', photo_key: 'chicharron', updated_at: updated,
-    },
-    {
-      id: 'chicharron-sole', merchant_id: 'sole', merchant: vendorList[1], name: 'Chicharrón con yuca', name_en: 'Crispy pork belly with yuca',
-      description: 'Porción de chicharrón con yuca y suero costeño.',
-      description_en: 'Crispy pork belly with cassava and a local cultured cream.',
-      price_cop: 16000, hours_text: '12:00–15:00', status: 'available', weekend_date: null,
-      weekend_days: null, photo_key: 'chicharron', updated_at: updated,
-    },
-  ]
+  return referenceDishes.map((dish, index) => ({
+    id: fixtureProductId(dish.id), merchant_id: fixtureMerchantId(dish.id), merchant: vendorList[index],
+    name: dish.name, name_en: dish.en, description: '', description_en: '',
+    price_cop: dish.price, hours_text: dish.hours, status: 'available',
+    weekend_date: index < 3 ? saturday : null, weekend_days: index < 3 ? 'both' : null,
+    photo_key: null, photo_path: dish.image, catalog_position: dish.id,
+    updated_at: '2026-11-24T13:00:00.000Z',
+  }))
 }
 
-export const demoRoutes: FoodRoute[] = [
-  {
-    id: 'ruta-piloto', name: 'De la plaza a Soledad', geography: 'Barranquilla · Soledad',
-    duration: '2 h 30 min estimadas',
-    summary: 'Dos paradas para probar fritos de plaza y la tradición soledeña.',
-    steward: 'Equipo de la ruta piloto', reviewed_at: null, official_notice_url: null,
-    stops: [
-      { id: 'plaza', position: 1, name: 'Fritos de la Plaza', address: 'Centro, Barranquilla', note: 'Arepa de huevo en la mañana.' },
-      { id: 'sole', position: 2, name: 'Fogón Soledeño', address: 'Centro, Soledad', note: 'Butifarra y bollo de yuca.' },
-    ],
-  },
-]
+export const demoRoutes: FoodRoute[] = referenceRoutes.map((route, index) => ({
+  id: `figma-route-${index + 1}`, name: route.title, geography: route.city,
+  duration: route.time, summary: 'Recorrido de ejemplo del prototipo.', steward: 'Equipo de Rutas del Sabor',
+  official_notice_url: null, reviewed_at: null, is_example: true,
+  featured_product_id: fixtureProductId(route.dish.id), catalog_position: index + 1,
+  stop_count_hint: Number(route.stops.split(' ')[0]),
+  stops: [{
+    id: `figma-stop-${index + 1}`, position: 1, name: route.dish.business,
+    address: `${route.dish.barrio}, ${route.dish.city}`, note: route.dish.name,
+  }],
+}))
 
 export function demoEvents(): FoodEvent[] {
   const { saturday, today } = upcomingWeekend()
@@ -84,7 +52,13 @@ function readDemo(): DemoStore {
   if (saved) {
     try {
       const parsed = JSON.parse(saved) as DemoStore
-      if (Array.isArray(parsed.products) && Array.isArray(parsed.reports)) return parsed
+      if (Array.isArray(parsed.products) && Array.isArray(parsed.reports)) {
+        if (!parsed.products.some(product => product.catalog_position != null)) {
+          parsed.products = [...seedProducts(), ...parsed.products]
+          writeDemo(parsed)
+        }
+        return parsed
+      }
     } catch { /* Restore the demo from its original data. */ }
   }
   const initial = { products: seedProducts(), reports: [] }
@@ -101,7 +75,7 @@ export function demoProducts() {
 }
 
 export function demoMerchants() {
-  return vendorList
+  return Array.from(new Map([...vendorList, ...readDemo().products.map(item => item.merchant)].map(merchant => [merchant.id, merchant])).values())
 }
 
 export function saveDemoProduct(merchantId: string, input: ProductInput, previous?: Product) {
@@ -110,11 +84,11 @@ export function saveDemoProduct(merchantId: string, input: ProductInput, previou
   if (previous && (!current || current.updated_at !== previous.updated_at)) {
     throw new Error('La ficha cambió en otra ventana. Reabre el panel e intenta nuevamente.')
   }
-  const merchant = vendorList.find(item => item.id === merchantId)
+  const merchant = demoMerchants().find(item => item.id === merchantId)
   if (!merchant) throw new Error('Selecciona un negocio.')
   const product: Product = {
     ...input, id: current?.id ?? crypto.randomUUID(), merchant_id: merchant.id, merchant,
-    photo_key: current?.photo_key ?? null, updated_at: new Date().toISOString(),
+    photo_key: current?.photo_key ?? null, photo_path: current?.photo_path, catalog_position: current?.catalog_position, updated_at: new Date().toISOString(),
   }
   model.products = [...model.products.filter(item => item.id !== product.id), product]
   writeDemo(model)

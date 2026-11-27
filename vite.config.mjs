@@ -1,4 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 
 function isPublicKey(key) {
   if (key.startsWith('sb_publishable_')) return true
@@ -14,6 +16,7 @@ export default defineConfig(({ mode }) => {
   const envPrefix = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
   if (mode === 'demo') {
     return {
+      plugins: [react(), tailwindcss()],
       envPrefix,
       define: Object.fromEntries(envPrefix.map(name => [`import.meta.env.${name}`, 'undefined'])),
     }
@@ -31,5 +34,5 @@ export default defineConfig(({ mode }) => {
       throw new Error('La URL de Supabase debe usar HTTPS, excepto en el entorno local.')
     }
   }
-  return { envPrefix }
+  return { envPrefix, plugins: [react(), tailwindcss()] }
 })

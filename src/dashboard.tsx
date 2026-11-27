@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { CalendarDays, ClipboardList, Package, Plus, Store, Utensils } from 'lucide-react'
+import { CalendarDays, Package, Plus, Store, Utensils } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import {
-  demoMode, getReports, getSellerMerchants, getSellerProducts, isOperator, saveProduct, signIn, updateReport,
+  getSellerMerchants, getSellerProducts, saveProduct, signIn,
 } from './api'
 import {
-  availableText, dateText, isWeekendOffer, pesos, reportStatusText, saturdayChoices, updatedText, weekendDayText,
+  availableText, dateText, isWeekendOffer, pesos, saturdayChoices, updatedText, weekendDayText,
 } from './model'
-import type { Availability, Merchant, Product, Report, ReportStatus, WeekendDays } from './model'
+import type { Availability, Merchant, Product, WeekendDays } from './model'
 import { ErrorNotice, Loading, message, Modal, useLoad } from './ui'
 
 export function SignInForm() {
@@ -155,7 +155,7 @@ export function SellerDashboard({ session }: { session: Session | null }) {
   const [selected, setSelected] = useState<string>('')
   const merchant = merchants.data?.find(item => item.id === selected) ?? merchants.data?.[0]
 
-  return <main className="shell page dashboard">
+  return <section className="page dashboard">
     <div className="page-heading">
       <div><p className="eyebrow">Vitrina del negocio</p><h1>Panel del vendedor</h1><p>Actualiza precios, horarios y la oferta del fin de semana.</p></div>
       {merchant && <label className="store-select">Negocio<select value={merchant.id} onChange={event => setSelected(event.target.value)}>
@@ -166,81 +166,5 @@ export function SellerDashboard({ session }: { session: Session | null }) {
     {merchants.error && <ErrorNotice text={merchants.error} retry={merchants.reload} />}
     {merchants.data?.length === 0 && <p className="notice">Tu cuenta aún no está vinculada a un negocio. Contacta al equipo de Mesa Caribe.</p>}
     {merchant && <SellerProducts key={merchant.id} merchant={merchant} />}
-  </main>
-}
-
-function OperatorReports() {
-  const reports = useLoad(getReports, [])
-  const [pending, setPending] = useState<string | null>(null)
-  const [error, setError] = useState('')
-  const [closing, setClosing] = useState<Report | null>(null)
-
-  async function change(report: Report, status: ReportStatus, resolutionNote: string | null = null) {
-    setPending(report.id)
-    setError('')
-    try {
-      await updateReport(report, status, resolutionNote)
-      setClosing(null)
-      reports.reload()
-    } catch (caught) {
-      setError(message(caught))
-    } finally {
-      setPending(null)
-    }
-  }
-
-  return <section className="panel">
-    <div className="panel-head"><h2>Reportes recibidos</h2><button className="button outline small" onClick={reports.reload}>Actualizar</button></div>
-    {reports.loading && <Loading />}
-    {reports.error && <ErrorNotice text={reports.error} retry={reports.reload} />}
-    {error && <ErrorNotice text={error} />}
-    {reports.data?.length === 0 && <p className="empty">Todavía no hay reportes. Los casos aparecerán aquí con su responsable y estado.</p>}
-    {reports.data?.map(report => <article key={report.id} className="report-entry">
-      <div className="row-between"><strong className="capitalize">{report.kind}</strong><span className="status">{reportStatusText[report.status]}</span></div>
-      {report.route && <p><strong>{report.route.name}</strong></p>}
-      {report.product && <p><strong>{report.product.name}</strong>{report.product.merchant && ` · ${report.product.merchant.name}`}</p>}
-      <p>{report.details}</p>
-      <p className="muted">{report.assigned_role} · Recibido {updatedText(report.created_at)}</p>
-      {report.first_response_at && <p className="muted">Primera atención {updatedText(report.first_response_at)} · {
-        new Date(report.first_response_at).getTime() - new Date(report.created_at).getTime() <= 72 * 3600000 ? 'Dentro de la meta de 72 h' : 'Fuera de la meta de 72 h'
-      }</p>}
-      {report.resolution_note && <p className="muted">Acción registrada: {report.resolution_note}</p>}
-      <div className="row-actions">
-        {report.status === 'pending' && <button className="button outline small" disabled={pending !== null}
-          onClick={() => change(report, 'in_review')}>Iniciar revisión</button>}
-        {report.status === 'in_review' && <button className="button primary small" disabled={pending !== null}
-          onClick={() => { setError(''); setClosing(report) }}>Marcar resuelto</button>}
-      </div>
-    </article>)}
-    {closing && <Modal title="Cerrar reporte" onClose={() => { if (!pending) setClosing(null) }}>
-      <h2>Cerrar reporte</h2>
-      <form className="fields" onSubmit={event => {
-        event.preventDefault()
-        const note = String(new FormData(event.currentTarget).get('resolution')).trim()
-        if (note.length < 5) {
-          setError('Describe la acción tomada en al menos 5 caracteres.')
-          return
-        }
-        void change(closing, 'resolved', note)
-      }}>
-        <label>¿Cómo se atendió?<textarea name="resolution" required minLength={5} maxLength={360} rows={3} /></label>
-        {error && <ErrorNotice text={error} />}
-        <button className="button primary" type="submit" disabled={pending !== null}>Guardar cierre</button>
-      </form>
-    </Modal>}
   </section>
-}
-
-export function OperationsDashboard({ session }: { session: Session | null }) {
-  const userId = session?.user.id ?? ''
-  const access = useLoad(() => isOperator(userId), [userId])
-  return <main className="shell page dashboard">
-    <div className="page-heading"><div><p className="eyebrow">Brújula</p><h1>Operación</h1>
-      <p>Atiende los reportes de fichas y residuos. Meta de primera atención de 72 horas.</p></div>
-      <div className="icon-tile"><ClipboardList /></div></div>
-    {access.loading && <Loading />}
-    {access.error && <ErrorNotice text={access.error} retry={access.reload} />}
-    {access.data === false && <p className="notice">Esta vista requiere una cuenta de operación de Mesa Caribe.</p>}
-    {(demoMode || access.data === true) && <OperatorReports />}
-  </main>
 }

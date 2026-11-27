@@ -1,0 +1,202 @@
+[
+  {
+    "dish": "pan-queso",
+    "file": "public/dishes/real/pan-queso.jpg",
+    "title": "File:Pandequeso-antioquia.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Pandequeso-antioquia.jpg",
+    "artist": "Ahoraes",
+    "license": "CC BY-SA 4.0"
+  },
+  {
+    "dish": "chicha-arroz",
+    "file": "public/dishes/real/chicha-arroz.jpg",
+    "title": "File:Chicha venezolana 2.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicha_venezolana_2.jpg",
+    "artist": "Muago",
+    "license": "CC0"
+  },
+  {
+    "dish": "chicharron",
+    "file": "public/dishes/real/chicharron.jpg",
+    "title": "File:Chicharrón de queso.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicharr%C3%B3n_de_queso.jpg",
+    "artist": "Chimpanz APe",
+    "license": "CC BY 2.0"
+  },
+  {
+    "dish": "deditos-queso",
+    "file": "public/dishes/real/deditos-queso.jpg",
+    "title": "File:Tequeños vénézuéliens à Arepado (Lyon), avril 2019 (2).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Teque%C3%B1os_v%C3%A9n%C3%A9zu%C3%A9liens_%C3%A0_Arepado_(Lyon),_avril_2019_(2).jpg",
+    "artist": "Benoît Prieur",
+    "license": "CC0"
+  },
+  {
+    "dish": "carimanola",
+    "file": "public/dishes/real/carimanola.jpg",
+    "title": "File:Barranquilla - Carimañolas.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Barranquilla_-_Carima%C3%B1olas.jpg",
+    "artist": "Jdvillalobos",
+    "license": "CC BY 3.0"
+  },
+  {
+    "dish": "mondongo",
+    "file": "public/dishes/real/mondongo.jpg",
+    "title": "File:Barranquilla - Sancocho de mondongo.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Barranquilla_-_Sancocho_de_mondongo.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "mote-queso",
+    "file": "public/dishes/real/mote-queso.jpg",
+    "title": "File:Mote de queso con chicharrón en Montería.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Mote_de_queso_con_chicharr%C3%B3n_en_Monter%C3%ADa.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "bollo-mazorca",
+    "file": "public/dishes/real/bollo-mazorca.jpg",
+    "title": "File:Bollo de mazorca.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Bollo_de_mazorca.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "bollo-yuca",
+    "file": "public/dishes/real/bollo-yuca.jpg",
+    "title": "File:Bollo de yuca.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Bollo_de_yuca.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "jugo-corozo",
+    "file": "public/dishes/real/jugo-corozo.jpg",
+    "title": "File:Jugo de corozo.jpeg",
+    "source": "https://commons.wikimedia.org/wiki/File:Jugo_de_corozo.jpeg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "jugo-zapote",
+    "file": "public/dishes/real/jugo-zapote.jpg",
+    "title": "File:Sok od mameya.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sok_od_mameya.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "jugo-nispero",
+    "file": "public/dishes/real/jugo-nispero.jpg",
+    "title": "File:Loquat fruit and foliage (Eriobotrya japonica).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Loquat_fruit_and_foliage_%28Eriobotrya_japonica%29.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "jugo-tamarindo",
+    "file": "public/dishes/real/jugo-tamarindo.jpg",
+    "title": "File:Es Asem Jawa (Javanese Tamarind Juice).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Es_Asem_Jawa_%28Javanese_Tamarind_Juice%29.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "agua-panela",
+    "file": "public/dishes/real/agua-panela.jpg",
+    "title": "File:Agua de panela.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Agua_de_panela.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "enyucado",
+    "file": "public/dishes/real/enyucado.jpg",
+    "title": "File:Cassava cake (Philippines) 2.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Cassava_cake_%28Philippines%29_2.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "cocadas",
+    "file": "public/dishes/real/cocadas.png",
+    "title": "File:Cocada de Muriqui 2.png",
+    "source": "https://commons.wikimedia.org/wiki/File:Cocada_de_Muriqui_2.png",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "bolitas-tamarindo",
+    "file": "public/dishes/real/bolitas-tamarindo.jpg",
+    "title": "File:Dulces diversos de la gastronomía mexiquense.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Dulces_diversos_de_la_gastronom%C3%ADa_mexiquense.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "caballito",
+    "file": "public/dishes/real/caballito.jpg",
+    "title": "File:Cabellito de angel papaya.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Cabellito_de_angel_papaya.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "ajonjoli",
+    "file": "public/dishes/real/ajonjoli.jpg",
+    "title": "File:Sesame Seed Candy.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sesame_Seed_Candy.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "chepacorina",
+    "file": "public/dishes/real/chepacorina.jpg",
+    "title": "File:Polvorosa.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Polvorosa.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "panocha",
+    "file": "public/dishes/real/panocha.jpg",
+    "title": "File:Melcocha de panela.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Melcocha_de_panela.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "chuzo-carne",
+    "file": "public/dishes/real/chuzo-carne.jpg",
+    "title": "File:Beef Kebab.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Beef_Kebab.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "chuzo-pollo",
+    "file": "public/dishes/real/chuzo-pollo.jpg",
+    "title": "File:Dak-kkochi 1.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Dak-kkochi_1.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "salvajada",
+    "file": "public/dishes/real/salvajada.jpg",
+    "title": "File:Food-a-sundae.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Food-a-sundae.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  },
+  {
+    "dish": "salchipapa",
+    "file": "public/dishes/real/salchipapa.jpg",
+    "title": "File:Salchipapas Plaza de Armas.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Salchipapas_Plaza_de_Armas.jpg",
+    "artist": "See source page",
+    "license": "Wikimedia Commons license shown on source"
+  }
+]

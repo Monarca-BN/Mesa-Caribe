@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DependencyList, ReactNode } from 'react'
 import { AlertCircle, LoaderCircle, X } from 'lucide-react'
 
@@ -20,7 +20,8 @@ export function useLoad<T>(loader: () => Promise<T>, dependencies: DependencyLis
     )
     return () => { active = false }
   }, [...dependencies, revision])
-  return { ...state, reload: () => setRevision(value => value + 1) }
+  const reload = useCallback(() => setRevision(value => value + 1), [])
+  return { ...state, reload }
 }
 
 export function Loading({ children = 'Cargando…' }: { children?: ReactNode }) {

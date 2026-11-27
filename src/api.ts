@@ -23,7 +23,9 @@ const productsQuery = '*, merchant:mc_merchants!inner(*)'
 
 export async function getCatalog() {
   if (!supabase) return {
-    products: demoProducts().filter(item => item.status !== 'paused'),
+    products: demoProducts().filter(item => item.status !== 'paused').sort((left, right) =>
+      (left.catalog_position ?? Infinity) - (right.catalog_position ?? Infinity)
+      || right.updated_at.localeCompare(left.updated_at)),
     routes: demoRoutes,
     events: demoEvents(),
   }
@@ -31,9 +33,10 @@ export async function getCatalog() {
   const { today, sunday } = upcomingWeekend()
   const [products, routes, events] = await Promise.all([
     supabase.from('mc_products').select(productsQuery)
-      .eq('merchant.is_published', true).neq('status', 'paused').order('updated_at', { ascending: false }),
-    supabase.from('mc_routes').select('id, name, geography, duration, summary, steward, official_notice_url, reviewed_at, stops:mc_route_stops(id, position, name, address, note)')
-      .eq('is_published', true).order('name'),
+      .eq('merchant.is_published', true).neq('status', 'paused')
+      .order('catalog_position', { ascending: true, nullsFirst: false }).order('updated_at', { ascending: false }),
+    supabase.from('mc_routes').select('id, name, geography, duration, summary, steward, official_notice_url, reviewed_at, is_example, featured_product_id, catalog_position, stop_count_hint, stops:mc_route_stops(id, position, name, address, note)')
+      .eq('is_published', true).order('catalog_position', { ascending: true, nullsFirst: false }).order('name'),
     supabase.from('mc_events').select('id, name, starts_on, municipality, venue, hours_text')
       .gte('starts_on', today).lte('starts_on', sunday).eq('is_published', true).order('starts_on'),
   ])

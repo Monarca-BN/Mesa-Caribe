@@ -1,6 +1,6 @@
 # Mesa Caribe
 
-MVP para consultar qué comer este fin de semana en Barranquilla y Soledad. Los vendedores mantienen la información del menú y el equipo de operación atiende reportes de fichas y de residuos en las rutas.
+Aplicación gastronómica del Atlántico basada en la exportación de Figma Make de Mesa Caribe. Incluye búsqueda por plato, comparación, fichas, Vitrina, Rutas del Sabor, Brújula y ajustes. El panel del vendedor permite actualizar el menú y programar la oferta del fin de semana.
 
 ## Ejecutar el MVP
 
@@ -11,12 +11,12 @@ npm ci
 npm run dev
 ```
 
-Vite muestra la URL local. Con Supabase configurado, `npm run dev` consulta la base de datos del proyecto. Para abrir las fichas, rutas y negocios ficticios, ejecuta `npm run demo`. Los cambios de la demo se guardan en el navegador. Puede probarse la siguiente secuencia:
+Vite muestra la URL local. Con Supabase configurado, `npm run dev` consulta la base del proyecto. Ejecuta `npm run demo` para probar el catálogo de Figma y editarlo en el navegador. En el inicio está el acceso al **Panel del vendedor**.
 
-1. En **Panel vendedor**, elige un negocio y cambia el precio o la disponibilidad de un plato del fin de semana.
-2. Regresa al inicio y comprueba el cambio. Usa **Ver todos los platos** para comparar las dos fichas de chicharrón con yuca.
-3. En **Rutas y ferias**, abre «De la plaza a Soledad», envía un reporte de residuos y guarda el código.
-4. En **Operación**, pasa ese reporte a revisión y registra cómo se atendió. Usa **Seguir un reporte** para consultar el resultado con el código.
+1. En **Panel del vendedor**, elige un negocio y cambia el precio o la disponibilidad de un plato. Puedes asignarle un fin de semana.
+2. Regresa al catálogo y comprueba el cambio. Busca «chicharrón con yuca» para comparar las dos fichas.
+3. En **Rutas del Sabor**, abre «El corredor del chuzo», envía un reporte de residuos y guarda el código.
+4. En **Vista de operación**, pasa el reporte a revisión y registra cómo se atendió. En **Brújula** puedes consultar su estado con el código.
 
 `npm run build` comprueba los tipos y genera la versión de producción en `dist/`.
 
@@ -37,7 +37,7 @@ Proyecto piloto **Mesa_Caribe**. Referencia `tsfvviibzpjlxywrjcnp`.
 3. Desde Supabase Auth, crea las cuentas de los vendedores. Registra cada negocio en `mc_merchants` y vincula la cuenta con `mc_merchant_members`. Cada vendedor edita solo los productos de sus negocios. Un negocio se hace visible al marcar `is_published` después de revisar sus datos.
 4. Vincula las cuentas de operación con `mc_operators`. Registra los recorridos y sus paradas en `mc_routes` y `mc_route_stops` y las ferias en `mc_events`. Configura en cada ruta el responsable y el enlace a avisos oficiales antes de publicarla.
 
-El catálogo en vivo empieza vacío hasta que haya datos publicados. La migración crea solo el esquema del MVP. Los ejemplos del navegador nunca se envían a Supabase.
+El catálogo de Supabase incluye las 38 fichas y 10 rutas de ejemplo del diseño. La fecha, los trayectos y las distancias de estas referencias son ilustrativos. Para incorporar un negocio real, vincula su cuenta y verifica la ficha antes de publicarla. Puedes registrar sus coordenadas en `mc_merchants.latitude` y `mc_merchants.longitude` para que su distancia se calcule cuando el visitante use el GPS.
 
 ### Vincular el primer negocio
 
@@ -61,6 +61,6 @@ Los productos de la agenda tienen un sábado específico y uno o dos días de ve
 
 Los reportes devuelven un código de seguimiento. El formulario almacena el detalle para el equipo autorizado. El seguimiento público muestra estado, responsable y fechas de atención. La meta de primera atención es de 72 horas.
 
-## Créditos de fotografías
+## Recursos de Figma
 
-Fotos ilustrativas generadas con ImageGen y optimizadas en `public/media/`. Los encargos fueron fotografías editoriales de comida caribeña colombiana sin personas, texto ni marcas: un plato de chicharrón y yuca en una mesa verde de mercado, arepas de huevo abiertas en un plato azul, butifarra soledeña con limón sobre loza blanca y chicharrón con yuca sobre un mantel rojo.
+El logo, el favicon, las fotografías y sus atribuciones se sirven desde `public/` con los archivos originales de la exportación. Los recursos de cada ficha se vinculan con la columna `mc_products.photo_path`.

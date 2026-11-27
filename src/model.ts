@@ -1,5 +1,5 @@
 export const municipalities = ['Barranquilla', 'Soledad'] as const
-export type Municipality = typeof municipalities[number]
+export type Municipality = string
 export type Availability = 'available' | 'sold_out' | 'paused'
 export type WeekendDays = 'sat' | 'sun' | 'both'
 export type ReportStatus = 'pending' | 'in_review' | 'resolved'
@@ -15,6 +15,9 @@ export interface Merchant {
   access: string
   payment: string
   is_published: boolean
+  is_example?: boolean
+  latitude?: number | null
+  longitude?: number | null
 }
 
 export interface ProductInput {
@@ -33,6 +36,8 @@ export interface Product extends ProductInput {
   id: string
   merchant_id: string
   photo_key: string | null
+  photo_path?: string | null
+  catalog_position?: number | null
   updated_at: string
   merchant: Merchant
 }
@@ -55,6 +60,10 @@ export interface FoodRoute {
   official_notice_url: string | null
   reviewed_at: string | null
   stops: RouteStop[]
+  is_example?: boolean
+  featured_product_id?: string | null
+  catalog_position?: number | null
+  stop_count_hint?: number | null
 }
 
 export interface FoodEvent {
@@ -154,8 +163,10 @@ export function dateText(date: string) {
   return shortDate.format(new Date(`${date}T12:00:00Z`))
 }
 
-export function updatedText(iso: string) {
-  return updatedDate.format(new Date(iso))
+export function updatedText(iso: string, locale = 'es-CO') {
+  return (locale === 'es-CO' ? updatedDate : new Intl.DateTimeFormat(locale, {
+    timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+  })).format(new Date(iso))
 }
 
 export function isWeekendOffer(product: Product, now = new Date()) {
