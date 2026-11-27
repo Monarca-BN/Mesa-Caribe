@@ -15,6 +15,7 @@ const settings = {
   PT: { locale: 'pt-BR', currency: 'BRL', index: 1 },
   FR: { locale: 'fr-FR', currency: 'EUR', index: 2 },
 } as const
+export const languageLocales = Object.fromEntries(languages.map(code => [code, settings[code].locale])) as Record<Language, string>
 const languageKey = 'mesa-caribe-language'
 const formatters = Object.fromEntries(languages.map(lang => {
   const { locale, currency } = settings[lang]
@@ -65,8 +66,16 @@ function useLocaleState() {
     return t(source).replace(/\{(\w+)\}/g, (token, key: string) => String(values[key] ?? token))
   }
 
+  function productName({ name, name_en }: { name: string; name_en?: string }) {
+    return language === 'EN' && name_en ? name_en : t(name)
+  }
+
   function dishName(dish: Dish) {
-    return language === 'EN' ? dish.en : t(dish.name)
+    return productName(dish.product)
+  }
+
+  function errorText(source: string) {
+    return translations.has(source) ? t(source) : t('Ocurrió un error. Intenta de nuevo.')
   }
 
   function payment(text: string) {
@@ -85,7 +94,7 @@ function useLocaleState() {
     return km === null ? t(dish.distance) : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(km) + '\u00a0km'
   }
 
-  return { language, setLanguage, locale, currency, t, interpolate, dishName, price, payment, distance, exchange, loadingRates }
+  return { language, setLanguage, locale, currency, t, errorText, interpolate, dishName, productName, price, payment, distance, exchange, loadingRates }
 }
 
 const LocaleContext = createContext<ReturnType<typeof useLocaleState> | null>(null)

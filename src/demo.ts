@@ -104,7 +104,7 @@ export function submitDemoReport(input: ReportInput) {
     details: input.details, status: 'pending', assigned_role: route?.steward ?? 'Equipo de verificación',
     created_at: new Date().toISOString(), first_response_at: null, resolved_at: null,
     resolution_note: null, route: route ? { name: route.name } : null,
-    product: product ? { name: product.name, merchant: { name: product.merchant.name } } : null,
+    product: product ? { name: product.name, name_en: product.name_en, merchant: { name: product.merchant.name } } : null,
   }
   model.reports.unshift(report)
   writeDemo(model)

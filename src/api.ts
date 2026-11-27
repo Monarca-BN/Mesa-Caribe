@@ -127,7 +127,7 @@ export async function isOperator(userId: string) {
 export async function getReports() {
   if (!supabase) return demoReports()
   return dataFrom(await supabase.from('mc_reports')
-    .select('*, product:mc_products(name, merchant:mc_merchants(name)), route:mc_routes(name)')
+    .select('*, product:mc_products(name, name_en, merchant:mc_merchants(name)), route:mc_routes(name)')
     .order('created_at', { ascending: false }).limit(100)) as unknown as Report[]
 }
 

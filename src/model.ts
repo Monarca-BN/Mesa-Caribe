@@ -97,7 +97,7 @@ export interface Report extends ReportStatusData {
   product_id: string | null
   route_id: string | null
   resolution_note: string | null
-  product?: { name: string; merchant: { name: string } | null } | null
+  product?: { name: string; name_en?: string; merchant: { name: string } | null } | null
   route?: { name: string } | null
 }
 

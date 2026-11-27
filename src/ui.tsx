@@ -31,9 +31,9 @@ export function Loading({ children }: { children?: ReactNode }) {
 }
 
 export function ErrorNotice({ text, retry }: { text: string; retry?: () => void }) {
-  const { t } = useLocale()
+  const { errorText, t } = useLocale()
   return <div className="notice error" role="alert">
-    <AlertCircle size={19} /> <span>{t(text)}</span>{retry && <button className="text-action" onClick={retry}>{t('Reintentar')}</button>}
+    <AlertCircle size={19} /> <span>{errorText(text)}</span>{retry && <button className="text-action" onClick={retry}>{t('Reintentar')}</button>}
   </div>
 }
 

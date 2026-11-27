@@ -84,12 +84,12 @@ function ProductEditor({ merchant, product, onClose, onSave }: {
     <p className="eyebrow">{merchant.name}</p>
     <h2>{title}</h2>
     <form className="fields" onSubmit={submit}>
-      <label>{t("Nombre del plato")}<input name="name" autoFocus required minLength={2} maxLength={100} defaultValue={product?.name} /></label>
-      <label>{t("Descripción")}<textarea name="description" maxLength={320} rows={2} defaultValue={product?.description} /></label>
+      <label>{t("Nombre del plato en español")}<input name="name" lang="es-CO" autoFocus required minLength={2} maxLength={100} defaultValue={product?.name} /></label>
+      <label>{t("Descripción en español")}<textarea name="description" lang="es-CO" maxLength={320} rows={2} defaultValue={product?.description} /></label>
       <details className="translation-fields">
         <summary>{t("Agregar traducción al inglés")}</summary>
-        <label>{t("Nombre en inglés")}<input name="name_en" maxLength={100} defaultValue={product?.name_en} /></label>
-        <label>{t("Descripción en inglés")}<textarea name="description_en" maxLength={320} rows={2} defaultValue={product?.description_en} /></label>
+        <label>{t("Nombre en inglés")}<input name="name_en" lang="en-US" maxLength={100} defaultValue={product?.name_en} /></label>
+        <label>{t("Descripción en inglés")}<textarea name="description_en" lang="en-US" maxLength={320} rows={2} defaultValue={product?.description_en} /></label>
       </details>
       <div className="field-pair">
         <label>{t("Precio en COP")}<input name="price" type="number" required min={0} max={1000000} step={1} defaultValue={product?.price_cop} /></label>
@@ -116,7 +116,7 @@ function ProductEditor({ merchant, product, onClose, onSave }: {
 }
 
 function SellerProducts({ merchant }: { merchant: Merchant }) {
-  const { locale, interpolate, t } = useLocale()
+  const { locale, interpolate, productName, t } = useLocale()
   const products = useLoad(() => getSellerProducts(merchant.id), [merchant.id])
   const [editor, setEditor] = useState<{ product?: Product } | null>(null)
   const [saved, setSaved] = useState(false)
@@ -140,11 +140,11 @@ function SellerProducts({ merchant }: { merchant: Merchant }) {
       {products.data?.length === 0 && <p className="empty">{t("Agrega tu primer plato y programa cuándo estará disponible.")}</p>}
       <div className="seller-list">
         {items.map(item => <div className="seller-row" key={item.id}>
-          <div><strong>{item.name}</strong><div className="muted">{t(item.hours_text)} · {interpolate('Editado {date}', { date: updatedText(item.updated_at, locale) })}</div></div>
+          <div><strong>{productName(item)}</strong><div className="muted">{t(item.hours_text)} · {interpolate('Editado {date}', { date: updatedText(item.updated_at, locale) })}</div></div>
           <span>{pesos.format(item.price_cop)} COP</span>
           <span className={`status ${item.status}`}>{t(availableText[item.status])}</span>
           <span>{item.weekend_date && item.weekend_days ? `${dateText(item.weekend_date, locale)} · ${t(weekendDayText[item.weekend_days])}` : t('Sin programar')}</span>
-          <button className="button outline small" aria-label={interpolate('Editar {dish}', { dish: item.name })} onClick={() => { setSaved(false); setEditor({ product: item }) }}>{t("Editar")}</button>
+          <button className="button outline small" aria-label={interpolate('Editar {dish}', { dish: productName(item) })} onClick={() => { setSaved(false); setEditor({ product: item }) }}>{t("Editar")}</button>
         </div>)}
       </div>
     </section>

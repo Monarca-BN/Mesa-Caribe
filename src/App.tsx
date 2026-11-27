@@ -8,7 +8,7 @@ import { dateText, isWeekendOffer, reportIdValid, reportStatusText, safeNotice, 
 import type { FoodEvent, FoodRoute, Report as SavedReport, ReportKind } from './model';
 import { ErrorNotice, Loading, message, Modal, useLoad } from './ui';
 import { referenceRoutes } from './prototype';
-import { CurrencyNote, languageNames, languages, useLocale } from './locale';
+import { CurrencyNote, languageNames, languageLocales, languages, useLocale } from './locale';
 
 type Screen = 'location' | 'home' | 'results' | 'compare' | 'detail' | 'map' | 'report' | 'vitrina' | 'routes' | 'compass' | 'settings' | 'ops' | 'seller' | 'weekend';
 type RecentReport = { id: string; subject: string; kind: ReportKind };
@@ -58,7 +58,7 @@ function LanguageToggle() {
   const { language, setLanguage, t } = useLocale();
   return <div className="lang-toggle" role="group" aria-label={t('Idioma')}>
     {languages.map(code => <button key={code} type="button" className={code === language ? 'active' : ''}
-      aria-label={languageNames[code]} aria-pressed={code === language} onClick={() => setLanguage(code)}>{code}</button>)}
+      lang={languageLocales[code]} aria-label={languageNames[code]} aria-pressed={code === language} onClick={() => setLanguage(code)}>{code}</button>)}
   </div>;
 }
 
@@ -301,7 +301,7 @@ function MapScreen({ dish, route, origin, location, onBack, onDetail, onReport }
       <svg className="route-line" viewBox="0 0 390 470" preserveAspectRatio="none"><path d="M62 405 C92 340, 50 290, 135 246 S248 240, 278 155 S320 110, 330 62"/></svg>
       <span className="map-label l1">Barrio Abajo</span><span className="map-label l2">Centro</span><span className="map-label l3">La Loma</span>
       <div className="map-pin start"><span>1</span><small>{t(location)}</small></div>
-      {(stops[0] || hasFixtureRoute) && <div className="map-pin stop"><span>2</span><small>{stops[0]?.name ?? 'Estación Joe Arroyo'}</small></div>}
+      {(stops[0] || hasFixtureRoute) && <div className="map-pin stop"><span>2</span><small>{t(stops[0]?.name ?? 'Estación Joe Arroyo')}</small></div>}
       {dish && <button className="map-pin end" onClick={onDetail}><span><Icon name="pin" size={17}/></span><small>{dish.business}</small></button>}
       </div>
       {hasFixtureRoute && <div className="map-alert heat"><b>32°</b> {t("Hidrátate")}</div>}
@@ -311,7 +311,7 @@ function MapScreen({ dish, route, origin, location, onBack, onDetail, onReport }
     <section className="route-sheet">
       <div className="sheet-handle"/>
       <div className="route-title"><div><span className="business-type">{route?.geography ?? dish?.city}</span><h2>{title}</h2><p>{route ? route.duration : hasFixtureRoute ? t('32 min · 2,4 km · conexión Transmetro') : dish?.product.merchant.address}</p></div>{hasFixtureRoute && <div className="route-time">11:38<small>{t("llegada")}</small></div>}</div>
-      {hasFixtureRoute && <div className="transit-row"><span className="bus-badge">T</span><div><strong>{t("A pie + Transmetro")}</strong><p>Estación Joe Arroyo · Ruta A8-1</p></div><Icon name="arrow"/></div>}
+      {hasFixtureRoute && <div className="transit-row"><span className="bus-badge">T</span><div><strong>{t("A pie + Transmetro")}</strong><p>{t('Estación Joe Arroyo · Ruta A8-1')}</p></div><Icon name="arrow"/></div>}
       {stops.map(stop => <div className="transit-row" key={stop.id}><span className="bus-badge">{stop.position}</span><div><strong>{stop.name}</strong><p>{stop.address}{stop.note && ` · ${t(stop.note)}`}</p></div></div>)}
       <div className="demo-note"><Icon name="report" size={17}/>{t(route?.is_example || hasFixtureRoute || dish?.product.merchant.is_example ? 'Recorrido de ejemplo · confirmar paradas y horarios' : 'Mapa esquemático · consulta el trayecto antes de salir')}</div>
       {notice && <a className="secondary-action" href={notice} target="_blank" rel="noreferrer">{t("Consultar avisos oficiales")}</a>}
@@ -485,9 +485,9 @@ function Settings({ scale, setScale, assisted, setAssisted, onSave }: { scale: n
     <MobileHeader title={copy[0]}/>
     <section className="page-hero settings-hero"><span className="eyebrow">{t("Mesa Caribe para todos")}</span><h1>{copy[1]}</h1><p>{t("Configura el idioma, la lectura y el tamaño sin perder tu recorrido.")}</p></section>
     <div className="settings-content">
-      <section className="setting-card"><div className="setting-heading"><span><Icon name="map"/></span><div><h2>{copy[2]}</h2><p>Español, English, Português o Français.</p></div></div><div className="language-grid">{languages.map(code => <button className={language === code ? 'active' : ''} aria-pressed={language === code} onClick={() => setLanguage(code)} key={code}><b>{code}</b><span>{languageNames[code]}</span>{language === code && <Icon name="check" size={16}/>}</button>)}</div></section>
+      <section className="setting-card"><div className="setting-heading"><span><Icon name="map"/></span><div><h2>{copy[2]}</h2><p>{t('Elige el idioma de toda la aplicación.')}</p></div></div><div className="language-grid">{languages.map(code => <button className={language === code ? 'active' : ''} aria-pressed={language === code} onClick={() => setLanguage(code)} key={code}><b>{code}</b><span lang={languageLocales[code]}>{languageNames[code]}</span>{language === code && <Icon name="check" size={16}/>}</button>)}</div></section>
       <section className="setting-card"><div className="setting-heading"><span><b>Aa</b></span><div><h2>{copy[3]}</h2><p>{t("Ajusta textos, botones y tarjetas.")}</p></div></div><div className="size-control"><button onClick={() => setScale(Math.max(85, scale - 15))} aria-label={t("Disminuir tamaño")}>A−</button><div><span style={{width:`${(scale-85)/30*100}%`}}/><i style={{left:`${(scale-85)/30*100}%`}}/></div><button onClick={() => setScale(Math.min(115, scale + 15))} aria-label={t("Aumentar tamaño")}>A+</button></div><div className="size-labels"><span>{t("Compacto")}</span><strong>{scale}%</strong><span>{t("Grande")}</span></div></section>
-      <section className="setting-card toggle-card"><div className="setting-heading"><span><Icon name="eye"/></span><div><h2>{copy[4]}</h2><p>{copy[5]}</p></div></div><button className={`switch ${assisted ? 'on' : ''}`} role="switch" aria-checked={assisted} onClick={() => setAssisted(!assisted)}><i/></button></section>
+      <section className="setting-card toggle-card"><div className="setting-heading"><span><Icon name="eye"/></span><div><h2>{copy[4]}</h2><p>{copy[5]}</p></div></div><button className={`switch ${assisted ? 'on' : ''}`} role="switch" aria-label={copy[4]} aria-checked={assisted} onClick={() => setAssisted(!assisted)}><i/></button></section>
       <section className="preview-card"><span className="eyebrow">{copy[6]}</span><h2>{t("Arroz de lisa")}</h2><p>El Pescadito · Barrio Abajo</p><button className="primary">{t("Ver ficha")} <Icon name="arrow"/></button></section>
       <button className="primary full" onClick={() => { onSave(); setSaved(true); }}>{copy[7]} <Icon name="check"/></button>{saved && <p role="status">{t("Preferencias guardadas.")}</p>}
     </div>
@@ -519,7 +519,7 @@ function Weekend({ dishes, events, onOpen, onBack }: { dishes: Dish[]; events: F
 }
 
 function Operations({ dishes, routes, onBack, onSignOut }: { dishes: Dish[]; routes: RouteCard[]; onBack: () => void; onSignOut?: () => void }) {
-  const { locale, interpolate, t } = useLocale();
+  const { locale, errorText, interpolate, productName, t } = useLocale();
   const reports = useLoad(getReports, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -532,6 +532,16 @@ function Operations({ dishes, routes, onBack, onSignOut }: { dishes: Dish[]; rou
   const businesses = new Map(dishes.map(item => [item.product.merchant_id, item.product.merchant]));
   const coverage = [...new Set([...businesses.values()].map(merchant => merchant.municipality))].map(city =>
     [city, [...businesses.values()].filter(merchant => merchant.municipality === city).length] as const);
+
+  function reportNote(report: SavedReport) {
+    const prefix = `Cambio reportado en ${report.kind}`;
+    if (report.details === `${prefix}.`) return t('Sin nota adicional.');
+    if (report.details.startsWith(`${prefix}: `) && report.details.endsWith('.')) {
+      const shortNote = report.details.slice(prefix.length + 2, -1);
+      if (shortNote.length < 5) return shortNote;
+    }
+    return report.details;
+  }
 
   async function save(report: SavedReport, resolving = false) {
     if (resolving && note.trim().length < 5) {
@@ -565,11 +575,11 @@ function Operations({ dishes, routes, onBack, onSignOut }: { dishes: Dish[]; rou
       <div className="ops-grid">
         <section className="ops-card reports-card" id="ops-reportes"><div className="card-heading"><div><h2>{t(showAll ? 'Reportes recibidos' : 'Reportes pendientes')}</h2><p>{t("Cambios enviados por la comunidad")}</p></div><button onClick={() => setShowAll(value => !value)}>{t(showAll ? 'Ver pendientes' : 'Ver todos')}</button></div>
           {reports.loading && <p role="status">{t("Cargando reportes…")}</p>}
-          {(reports.error || (error && !closing)) && <p role="alert" className="sync-error">{t(reports.error || error)}</p>}
+          {(reports.error || (error && !closing)) && <p role="alert" className="sync-error">{errorText(reports.error || error)}</p>}
           {!reports.loading && !reports.error && !visible.length && <p>{t("Por ahora no hay reportes en esta vista.")}</p>}
           <div className="table-head"><span>{t('Negocio / plato').toLocaleUpperCase(locale)}</span><span>{t('Cambio').toLocaleUpperCase(locale)}</span><span>{t('Recibido').toLocaleUpperCase(locale)}</span><span>{t('Estado').toLocaleUpperCase(locale)}</span><span/></div>
           {visible.map(report => <div className="report-row" key={report.id}>
-            <div><i style={{background: '#16AEE8'}}>MC</i><span><strong>{t(report.product?.name ?? report.route?.name ?? 'Reporte de la comunidad')}</strong><small>{report.product?.merchant?.name ?? t(report.assigned_role)}</small><small>{report.details}</small>{report.resolution_note && <small>{report.resolution_note}</small>}</span></div>
+            <div><i style={{background: '#16AEE8'}}>MC</i><span><strong>{report.product ? productName(report.product) : t(report.route?.name ?? 'Reporte de la comunidad')}</strong><small>{report.product?.merchant?.name ?? t(report.assigned_role)}</small><small>{reportNote(report)}</small>{report.resolution_note && <small>{report.resolution_note}</small>}</span></div>
             <span className="capitalize">{t(report.kind)}</span><span>{updatedText(report.created_at, locale)}</span><span className={report.status === 'in_review' ? 'status reviewing' : 'status'}>{t(reportStatusText[report.status])}</span>
             {report.status === 'pending' && <button disabled={busy} onClick={() => void save(report)}>{t("Revisar")}</button>}
             {report.status === 'in_review' && <button disabled={busy} onClick={() => { setNote(''); setError(''); setClosing(report); }}>{t("Cerrar reporte")}</button>}
