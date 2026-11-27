@@ -1,0 +1,53 @@
+import { useEffect, useRef, useState } from 'react'
+import type { DependencyList, ReactNode } from 'react'
+import { AlertCircle, LoaderCircle, X } from 'lucide-react'
+
+export function message(error: unknown) {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'object' && error !== null && 'message' in error) return String(error.message)
+  return 'Ocurrió un error. Intenta de nuevo.'
+}
+
+export function useLoad<T>(loader: () => Promise<T>, dependencies: DependencyList) {
+  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true })
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    let active = true
+    setState({ loading: true })
+    loader().then(
+      data => { if (active) setState({ data, loading: false }) },
+      error => { if (active) setState({ error: message(error), loading: false }) },
+    )
+    return () => { active = false }
+  }, [...dependencies, revision])
+  return { ...state, reload: () => setRevision(value => value + 1) }
+}
+
+export function Loading({ children = 'Cargando…' }: { children?: ReactNode }) {
+  return <div className="notice" role="status"><LoaderCircle className="spin" size={18} />{children}</div>
+}
+
+export function ErrorNotice({ text, retry }: { text: string; retry?: () => void }) {
+  return <div className="notice error" role="alert">
+    <AlertCircle size={19} /> <span>{text}</span>{retry && <button className="text-action" onClick={retry}>Reintentar</button>}
+  </div>
+}
+
+export function Modal({ title, onClose, children, wide = false }: {
+  title: string; onClose: () => void; children: ReactNode; wide?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+  return <dialog ref={ref} className={wide ? 'dialog dialog-wide' : 'dialog'} aria-label={title}
+    onCancel={event => { event.preventDefault(); onClose() }}
+    onClick={event => { if (event.target === ref.current) onClose() }}>
+    <article className="dialog-content">
+      <button className="icon-button dialog-close" onClick={onClose} aria-label="Cerrar"><X size={21} /></button>
+      {children}
+    </article>
+  </dialog>
+}

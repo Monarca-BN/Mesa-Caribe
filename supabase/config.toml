@@ -1,0 +1,4 @@
+project_id = "mesa-caribe"
+
+[db.seed]
+enabled = false
