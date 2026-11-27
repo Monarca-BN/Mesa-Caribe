@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { sortableDistance } from './catalog'
 import type { Dish } from './catalog'
 import { cachedRates, fetchRates } from './exchange'
 import { translations } from './translations'
@@ -67,7 +68,9 @@ function useLocaleState() {
   }
 
   function productName({ name, name_en }: { name: string; name_en?: string }) {
-    return language === 'EN' && name_en ? name_en : t(name)
+    // Older catalog data used the description of a different dessert for this fixture.
+    const obsoleteExample = name === 'Salvajada especial' && name_en === 'Loaded fruit and ice cream dessert'
+    return language === 'EN' && name_en && !obsoleteExample ? name_en : t(name)
   }
 
   function dishName(dish: Dish) {
@@ -90,7 +93,7 @@ function useLocaleState() {
   }
 
   function distance(dish: Dish) {
-    const km = dish.distanceKm ?? (/^[\d,.]+ km$/.test(dish.distance) ? Number.parseFloat(dish.distance.replace(',', '.')) : null)
+    const km = sortableDistance(dish)
     return km === null ? t(dish.distance) : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(km) + '\u00a0km'
   }
 

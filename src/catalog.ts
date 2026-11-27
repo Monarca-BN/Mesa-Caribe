@@ -1,6 +1,8 @@
-import { availableText } from './model'
+import { availableText, searchable } from './model'
 import type { Product } from './model'
 import { referenceDishes } from './prototype'
+import { culinaryProfiles } from './culinary'
+import type { CulinaryProfile } from './culinary'
 
 export interface Origin { latitude: number; longitude: number }
 export interface Dish {
@@ -21,6 +23,7 @@ export interface Dish {
   payment: string
   image: string
   businessType: string
+  profile?: CulinaryProfile
   product: Product
 }
 
@@ -45,6 +48,8 @@ function distanceBetween(origin: Origin | null, latitude?: number | null, longit
 export function toDish(product: Product, origin: Origin | null): Dish {
   const merchant = product.merchant
   const fixture = product.catalog_position == null ? undefined : references.get(product.catalog_position)
+  const profile = merchant.is_example && fixture && searchable(fixture.name) === searchable(product.name)
+    ? culinaryProfiles[fixture.id] : undefined
   const distanceKm = distanceBetween(origin, merchant.latitude, merchant.longitude)
   const image = product.photo_path ?? (product.photo_key ? legacyPhotos[product.photo_key] : undefined)
   return {
@@ -53,11 +58,11 @@ export function toDish(product: Product, origin: Origin | null): Dish {
     name: product.name, en: product.name_en || product.name,
     business: merchant.name, city: merchant.municipality, price: product.price_cop,
     hours: product.hours_text, barrio: merchant.neighborhood, businessType: merchant.kind,
-    distanceKm, distance: distanceKm == null ? fixture?.distance ?? 'Sin distancia' : `${distanceKm.toLocaleString('es-CO', { maximumFractionDigits: 1 })} km`,
+    distanceKm, distance: distanceKm == null ? (merchant.is_example ? fixture?.distance : undefined) ?? 'Sin distancia' : `${distanceKm.toLocaleString('es-CO', { maximumFractionDigits: 1 })} km`,
     color: fixture?.color ?? liveColors[product.name.length % liveColors.length],
     available: product.status === 'available' ? fixture?.available ?? availableText.available : availableText[product.status],
     access: merchant.access, payment: merchant.payment, image: image ?? '',
-    product,
+    profile, product,
   }
 }
 
@@ -65,18 +70,28 @@ const colombianClock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 })
 
-export function isOpenNow(dish: Dish, now = new Date()) {
-  if (dish.product.status !== 'available') return false
+export function openingStatus(dish: Dish, now: Date) {
+  if (dish.product.status !== 'available') return availableText[dish.product.status]
+  const ranges = /(?:[01]?\d|2[0-3]):[0-5]\d\s*[–—-]\s*(?:(?:[01]?\d|2[0-3]):[0-5]\d|24:00)/g
+  const slots = dish.hours.match(ranges)
+  if (!slots || dish.hours.replace(ranges, '').replace(/[\s,;/·|]+/g, '')) return 'Horario por confirmar'
+
   const minutes = (clock: string) => {
-    const [hour, minute] = clock.split(':').map(Number)
+    const [hour, minute] = clock.trim().split(':').map(Number)
     return hour * 60 + minute
   }
   const current = minutes(colombianClock.format(now))
-  return Array.from(dish.hours.matchAll(/([01]\d|2[0-3]):[0-5]\d\s*[–—-]\s*(?:[01]\d|2[0-3]):[0-5]\d/g))
-    .some(([slot]) => {
-      const [start, end] = slot.split(/[–—-]/).map(value => minutes(value.trim()))
-      return start <= end ? current >= start && current < end : current >= start || current < end
-    })
+  const open = slots.some(slot => {
+    const [start, end] = slot.split(/[–—-]/).map(minutes)
+    return start <= end ? current >= start && current < end : current >= start || current < end
+  })
+  return open ? 'Abierto ahora' : 'Cerrado ahora'
+}
+
+export function sortableDistance(dish: Dish) {
+  if (dish.distanceKm !== null) return dish.distanceKm
+  if (!dish.product.merchant.is_example || !/^\d+(?:[,.]\d+)? km$/.test(dish.distance)) return null
+  return Number.parseFloat(dish.distance.replace(',', '.'))
 }
 
 export function directionsUrl(dish: Dish, origin: Origin | null, location: string) {

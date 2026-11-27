@@ -37,8 +37,8 @@ export function ErrorNotice({ text, retry }: { text: string; retry?: () => void 
   </div>
 }
 
-export function Modal({ title, onClose, children, wide = false }: {
-  title: string; onClose: () => void; children: ReactNode; wide?: boolean
+export function Modal({ title, onClose, children, wide = false, className = '' }: {
+  title: string; onClose: () => void; children: ReactNode; wide?: boolean; className?: string
 }) {
   const { t } = useLocale()
   const ref = useRef<HTMLDialogElement>(null)
@@ -47,7 +47,7 @@ export function Modal({ title, onClose, children, wide = false }: {
     dialog?.showModal()
     return () => dialog?.close()
   }, [])
-  return <dialog ref={ref} className={wide ? 'dialog dialog-wide' : 'dialog'} aria-label={title}
+  return <dialog ref={ref} className={`dialog ${wide ? 'dialog-wide' : ''} ${className}`} aria-label={title}
     onCancel={event => { event.preventDefault(); onClose() }}
     onClick={event => { if (event.target === ref.current) onClose() }}>
     <article className="dialog-content">

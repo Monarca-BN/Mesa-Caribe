@@ -1,17 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { demoMode, getCatalog, getReport, getReports, isOperator, observeSession, signOut, submitReport, updateReport } from './api';
 import { SellerDashboard, SignInForm } from './dashboard';
-import { directionsUrl, isOpenNow, toDish } from './catalog';
+import { directionsUrl, sortableDistance, toDish } from './catalog';
 import type { Dish, Origin } from './catalog';
 import { dateText, isWeekendOffer, reportIdValid, reportStatusText, safeNotice, upcomingWeekend, updatedText } from './model';
 import type { FoodEvent, FoodRoute, Report as SavedReport, ReportKind } from './model';
 import { ErrorNotice, Loading, message, Modal, useLoad } from './ui';
 import { referenceRoutes } from './prototype';
+import { foodCategories } from './culinary';
+import { filterDishes, priceLimits } from './search';
+import type { DishFilters, SearchResults, SortOrder } from './search';
 import { CurrencyNote, languageNames, languageLocales, languages, useLocale } from './locale';
 
 type Screen = 'location' | 'home' | 'results' | 'compare' | 'detail' | 'map' | 'report' | 'vitrina' | 'routes' | 'compass' | 'settings' | 'ops' | 'seller' | 'weekend';
 type RecentReport = { id: string; subject: string; kind: ReportKind };
+type OpenPhoto = (dish: Dish, trigger: HTMLButtonElement) => void;
+const initialSearch: SearchResults = { query: '', filters: {}, sort: 'catalog', selected: [] };
 type RouteCard = { route: FoodRoute; dish?: Dish; color: string };
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -71,13 +76,45 @@ function MobileHeader({ title, onBack, action }: { title?: string; onBack?: () =
   </header>;
 }
 
-function DishBlock({ dish, compact = false }: { dish: Dish; compact?: boolean }) {
+function PhotoTrigger({ dish, onPhoto, className, children }: { dish: Dish; onPhoto: OpenPhoto; className: string; children: React.ReactNode }) {
+  const { dishName, interpolate } = useLocale();
+  return <button type="button" className={`${className} photo-trigger`} onClick={event => onPhoto(dish, event.currentTarget)}
+    aria-label={interpolate('Ampliar foto de {dish}', { dish: dishName(dish) })}>
+    {children}
+    <b className="zoom-icon" aria-hidden="true"><Icon name="search" size={15}/></b>
+  </button>;
+}
+
+function DishBlock({ dish, compact = false, onPhoto }: { dish: Dish; compact?: boolean; onPhoto: OpenPhoto }) {
   const { dishName, t } = useLocale();
-  return <div className={`dish-block dish-${dish.themePosition ?? ''} ${compact ? 'compact' : ''}`} style={{ background: dish.color }}>
-    {dish.image && <img src={dish.image} alt={dishName(dish)} loading="lazy"/>}
-    <span>{dishName(dish)}</span>
-    <small>{t(dish.businessType)}</small>
-  </div>;
+  const className = `dish-block dish-${dish.themePosition ?? ''} ${compact ? 'compact' : ''}`;
+  const labels = <><span>{dishName(dish)}</span><small>{t(dish.businessType)}</small></>;
+  return dish.image
+    ? <PhotoTrigger dish={dish} onPhoto={onPhoto} className={className}>
+        <img src={dish.image} alt="" loading="lazy"/>{labels}
+      </PhotoTrigger>
+    : <div className={className} style={{ background: dish.color }}>{labels}</div>;
+}
+
+function PhotoViewer({ dish, onClose }: { dish: Dish; onClose: () => void }) {
+  const { dishName, interpolate, language, t } = useLocale();
+  const name = dishName(dish);
+  const description = language === 'EN' && dish.product.description_en
+    ? { text: dish.product.description_en, lang: 'en' }
+    : { text: dish.product.description, lang: 'es' };
+  return <Modal title={interpolate('Foto ampliada de {dish}', { dish: name })} className="photo-dialog" onClose={onClose}>
+    <figure className="photo-viewer">
+      <img src={dish.image} alt={name}/>
+      <figcaption>
+        <h2>{name}</h2>
+        {dish.profile && <>
+          <p><strong>{t('Origen gastronómico')}</strong> · {t(dish.profile.origin)}</p>
+          <p>{t(dish.profile.description)}</p>
+        </>}
+        {!dish.profile && description.text && <p lang={description.lang}>{description.text}</p>}
+      </figcaption>
+    </figure>
+  </Modal>;
 }
 
 function InitiativeStrip({ onNavigate }: { onNavigate: (screen: Screen) => void }) {
@@ -94,7 +131,7 @@ function InitiativeStrip({ onNavigate }: { onNavigate: (screen: Screen) => void 
   </section>;
 }
 
-function LocationStart({ onLocated, onSearch, onNavigate }: { onLocated: (label: string, origin?: Origin) => void; onSearch: (query: string, openNow?: boolean) => void; onNavigate: (screen: Screen) => void }) {
+function LocationStart({ onLocated, onSearch, onNavigate }: { onLocated: (label: string, origin?: Origin) => void; onSearch: (query: string, filters?: DishFilters) => void; onNavigate: (screen: Screen) => void }) {
   const { t } = useLocale();
   const [address, setAddress] = useState('');
   const [food, setFood] = useState('');
@@ -129,9 +166,9 @@ function LocationStart({ onLocated, onSearch, onNavigate }: { onLocated: (label:
       <div className="quick-explore">
         <div className="quick-title"><strong>{t("Explora a tu manera")}</strong><button onClick={() => onLocated('Atlántico')}>{t("Ver todo")}</button></div>
         <div className="quick-grid">
-          <button onClick={() => onSearch('Comercio informal')}><span className="quick-icon orange"><Icon name="building"/></span><strong>{t("Comercios")}</strong><small>{t("Puestos y carritos")}</small></button>
+          <button onClick={() => onSearch('', { businessType: 'Comercio informal' })}><span className="quick-icon orange"><Icon name="building"/></span><strong>{t("Comercios")}</strong><small>{t("Puestos y carritos")}</small></button>
           <button onClick={() => onLocated('Barranquilla')}><span className="quick-icon blue"><Icon name="map"/></span><strong>{t("Por zonas")}</strong><small>{t("Municipios y barrios")}</small></button>
-          <button onClick={() => onSearch('', true)}><span className="quick-icon green"><Icon name="clock"/></span><strong>{t("Abierto ahora")}</strong><small>{t("Según su horario")}</small></button>
+          <button onClick={() => onSearch('', { openNow: true })}><span className="quick-icon green"><Icon name="clock"/></span><strong>{t("Abierto ahora")}</strong><small>{t("Según su horario")}</small></button>
           <button onClick={() => onNavigate('routes')}><span className="quick-icon yellow"><Icon name="route"/></span><strong>{t("Rutas")}</strong><small>{t("Recorridos del sabor")}</small></button>
         </div>
       </div>
@@ -141,89 +178,190 @@ function LocationStart({ onLocated, onSearch, onNavigate }: { onLocated: (label:
   </main>;
 }
 
-function Home({ onSearch, onNavigate, location, dishes }: { onSearch: (query: string) => void; onNavigate: (screen: Screen) => void; location: string; dishes: Dish[] }) {
+function SearchFilters({ dishes, filters, onChange }: {
+  dishes: Dish[]; filters: DishFilters; onChange: (change: Partial<DishFilters>) => void
+}) {
+  const { t, price, locale } = useLocale();
+  const cities = [...new Set(dishes.map(dish => dish.city))].sort((a, b) => a.localeCompare(b, locale));
+  const businessTypes = [...new Set(dishes.map(dish => dish.businessType))];
+  const categories = dishes.some(dish => !dish.profile) ? [...foodCategories, 'Sin categoría' as const] : foodCategories;
+  return <div className="search-filters" role="group" aria-label={t('Filtros rápidos')}>
+    <label className="price-filter"><span>{t('Precio')}</span>
+      <select value={filters.maxPrice ?? ''} onChange={event => onChange({ maxPrice: event.target.value ? Number(event.target.value) : undefined })}>
+        <option value="">{t('Cualquier precio')}</option>
+        {priceLimits.map(limit => <option key={limit} value={limit}>≤ {price(limit)}</option>)}
+      </select>
+    </label>
+    <button type="button" aria-pressed={Boolean(filters.openNow)} onClick={() => onChange({ openNow: !filters.openNow })}>
+      <Icon name="clock" size={17}/>{t('Abierto ahora')}
+    </button>
+    <label><span>{t('Categoría')}</span>
+      <select value={filters.category ?? ''} onChange={event => {
+        onChange({ category: categories.find(category => category === event.target.value) });
+      }}>
+        <option value="">{t('Todos')}</option>
+        {categories.map(category => <option key={category} value={category}>{t(category)}</option>)}
+      </select>
+    </label>
+    <label><span>{t('Tipo de comercio')}</span>
+      <select value={filters.businessType ?? ''} onChange={event => onChange({ businessType: event.target.value || undefined })}>
+        <option value="">{t('Todos')}</option>
+        {businessTypes.map(type => <option key={type} value={type}>{t(type)}</option>)}
+      </select>
+    </label>
+    <label><span>{t('Zona')}</span>
+      <select value={filters.city ?? ''} onChange={event => onChange({ city: event.target.value || undefined })}>
+        <option value="">{t('Todo el Atlántico')}</option>
+        {cities.map(city => <option key={city} value={city}>{city}</option>)}
+      </select>
+    </label>
+    <button type="button" aria-pressed={Boolean(filters.stepFree)} onClick={() => onChange({ stepFree: !filters.stepFree })}>
+      <Icon name="accessibility" size={17}/>{t('Acceso sin escalones')}
+    </button>
+  </div>;
+}
+
+function Home({ onSearch, onNavigate, location, dishes, browse, onPhoto }: {
+  onSearch: (query: string, filters?: DishFilters) => void; onNavigate: (screen: Screen) => void;
+  location: string; dishes: Dish[]; browse: SearchResults; onPhoto: OpenPhoto
+}) {
   const { dishName, price, t } = useLocale();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(browse.query);
+  const [filters, setFilters] = useState(browse.filters);
   return <main className="mobile-shell home-screen">
     <div className="hero-pattern">
       <MobileHeader/>
       <div className="hero-copy">
-        <span className="hero-badge">{t("Guía gastronómica del Atlántico")}</span>
+        <span className="hero-badge">{t('Guía gastronómica del Atlántico')}</span>
         <h1>{t('¿Qué sabor del Caribe buscas hoy?')}</h1>
-        <p>{t("Cocina tradicional, puestos informales y restaurantes del Atlántico.")}</p>
+        <p>{t('Cocina tradicional, puestos informales y restaurantes del Atlántico.')}</p>
       </div>
     </div>
     <div className="home-content">
-      <button className="current-location" onClick={() => onNavigate('location')}><Icon name="pin" size={17}/><span><small>{t("Ubicación de referencia")}</small><strong>{t(location)}</strong></span><Icon name="arrow" size={17}/></button>
-      <form className="search-card" onSubmit={e => { e.preventDefault(); onSearch(query || 'Arroz de lisa'); }}>
-        <Icon name="search"/>
-        <input value={query} onChange={e => setQuery(e.target.value)} placeholder={t("Busca un plato: arroz de lisa, butifarra...")} aria-label={t("Buscar un plato")}/>
-        <button aria-label={t("Buscar")}><Icon name="arrow"/></button>
+      <button className="current-location" onClick={() => onNavigate('location')}><Icon name="pin" size={17}/><span><small>{t('Ubicación de referencia')}</small><strong>{t(location)}</strong></span><Icon name="arrow" size={17}/></button>
+      <form onSubmit={event => { event.preventDefault(); onSearch(query, filters); }}>
+        <div className="search-card">
+          <Icon name="search"/>
+          <input value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Busca un plato: arroz de lisa, butifarra...')} aria-label={t('Buscar un plato')}/>
+          <button aria-label={t('Buscar')}><Icon name="arrow"/></button>
+        </div>
+        <SearchFilters dishes={dishes} filters={filters} onChange={change => setFilters(current => ({ ...current, ...change }))}/>
+        <button className="primary apply-filters">{t('Aplicar filtros')} <Icon name="arrow" size={17}/></button>
       </form>
-      <div className="chips" aria-label={t("Filtros rápidos")}>
-        {['Municipio', 'Precio', 'Horario', 'Accesibilidad'].map(x => <button key={x} onClick={() => onSearch(query)}>{t(x)} <span>⌄</span></button>)}
-        <button onClick={() => onNavigate('settings')}>{t('Idioma')} <span>⌄</span></button>
-      </div>
-      <div className="section-title"><div><span className="eyebrow">{t("Sabores para comenzar")}</span><h2>{t("Platos destacados")}</h2></div><button onClick={() => onSearch('')}>{t("Ver todos")}</button></div>
+      <div className="section-title"><div><span className="eyebrow">{t('Sabores para comenzar')}</span><h2>{t('Platos destacados')}</h2></div><button onClick={() => onSearch('')}>{t('Ver todos')}</button></div>
       {dishes.length > 0 && <CurrencyNote/>}
-      <div className="featured-row">{dishes.slice(0,3).map(dish => <button key={dish.id} className="featured-card" onClick={() => onSearch(dish.name)}><DishBlock dish={dish} compact/><strong>{dishName(dish)}</strong><small>{dish.city} · {price(dish.price)}</small></button>)}</div>
+      <div className="featured-row">
+        {dishes.slice(0, 3).map(dish => <article key={dish.id} className="featured-card">
+          <DishBlock dish={dish} compact onPhoto={onPhoto}/>
+          <button className="featured-summary" onClick={() => onSearch(dish.name)}>
+            <strong>{dishName(dish)}</strong><small>{dish.city} · {price(dish.price)}</small>
+          </button>
+        </article>)}
+      </div>
       <InitiativeStrip onNavigate={onNavigate}/>
     </div>
   </main>;
 }
 
-function ResultCard({ dish, selected, onSelect, onOpen }: { dish: Dish; selected: boolean; onSelect: () => void; onOpen: () => void }) {
-  const { dishName, distance, price, t } = useLocale();
+function DishDistance({ dish }: { dish: Dish }) {
+  const { distance, t } = useLocale();
+  return <>{distance(dish)}{dish.distanceKm === null && sortableDistance(dish) !== null && <small className="distance-note">{t('Distancia de ejemplo')}</small>}</>;
+}
+
+function ResultCard({ dish, status, selected, onSelect, onOpen, onPhoto }: {
+  dish: Dish; status: string; selected: boolean; onSelect: () => void; onOpen: () => void; onPhoto: OpenPhoto
+}) {
+  const { dishName, price, t } = useLocale();
   return <article className={`result-card ${selected ? 'selected' : ''}`}>
-    <button className="result-main" onClick={onOpen}>
-      <DishBlock dish={dish}/>
+    <div className="result-main">
+      <DishBlock dish={dish} onPhoto={onPhoto}/>
       <div className="result-info">
-        <div><span className="business-type">{t(dish.businessType)}</span><span className="verified"><Icon name="check" size={13}/> {t(dish.product.merchant.is_example ? 'Ejemplo' : 'Por el negocio')}</span></div>
-        <h3>{dishName(dish)}</h3>
+        <div className="result-badges">
+          <span className="business-type">{t(dish.profile?.category ?? dish.businessType)}</span>
+          <span className="verified"><Icon name="check" size={13}/>{t(dish.product.merchant.is_example ? 'Ejemplo' : 'Por el negocio')}</span>
+        </div>
+        <span className={`open-status ${status === 'Abierto ahora' ? 'open' : ''}`}>{t(status)}</span>
+        <h3><button className="result-title" type="button" onClick={onOpen}>{dishName(dish)}</button></h3>
         <strong>{dish.business}</strong>
-        <p><Icon name="clock" size={16}/>{t(dish.hours)}<span/> <Icon name="pin" size={16}/>{dish.barrio}</p>
-        <div className="price-line"><b>{price(dish.price)}</b><span>{distance(dish)}</span></div>
+        <div className="result-location"><Icon name="pin" size={13}/><span>{dish.city} · {dish.barrio}</span></div>
+        {dish.profile && <>
+          <div className="origin-line"><span>{t('Origen gastronómico')}</span> · {t(dish.profile.origin)}</div>
+          <p className="result-description">{t(dish.profile.description)}</p>
+        </>}
+        <div className="result-hours"><Icon name="clock" size={14}/>{t(dish.hours)}</div>
+        <div className="price-line"><b>{price(dish.price)}</b><span><DishDistance dish={dish}/></span></div>
       </div>
+    </div>
+    <button className="select-button" aria-pressed={selected} onClick={onSelect}>
+      <i className={selected ? 'checked' : ''}>{selected && <Icon name="check" size={14}/>}</i>
+      {t(selected ? 'Seleccionado' : 'Añadir a comparación')}
     </button>
-    <button className="select-button" onClick={onSelect}><i className={selected ? 'checked' : ''}>{selected && <Icon name="check" size={14}/>}</i>{t(selected ? 'Seleccionado' : 'Añadir a comparación')}</button>
   </article>;
 }
 
-function Results({ query, dishes, initialOpenNow, onBack, onDetail, onCompare }: { query: string; dishes: Dish[]; initialOpenNow: boolean; onBack: () => void; onDetail: (d: Dish) => void; onCompare: (ids: string[]) => void }) {
+function Results({ browse, setBrowse, dishes, ready, onBack, onDetail, onCompare, onPhoto }: {
+  browse: SearchResults; setBrowse: React.Dispatch<React.SetStateAction<SearchResults>>; dishes: Dish[];
+  ready: boolean; onBack: () => void; onDetail: (dish: Dish) => void; onCompare: () => void; onPhoto: OpenPhoto
+}) {
   const { dishName, interpolate, t } = useLocale();
-  const [term, setTerm] = useState(query);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [city, setCity] = useState('Todos');
-  const [openNow, setOpenNow] = useState(initialOpenNow);
-  const [lowestPrice, setLowestPrice] = useState(false);
-  const cities = [...new Set(dishes.map(d => d.city))];
-  const visible = dishes.filter(d => {
-    const matchesTerm = !term || normalize(`${dishName(d)} ${d.en} ${dishName(d)} ${d.business} ${t(d.businessType)} ${t(d.businessType)} ${d.city} ${d.barrio} ${d.product.merchant.address}`).includes(normalize(term.trim()));
-    return matchesTerm && (city === 'Todos' || d.city === city) && (!openNow || isOpenNow(d));
-  }).sort((a, b) => lowestPrice ? a.price - b.price : (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
-  const toggle = (id: string) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : s.length < 2 ? [...s, id] : s);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const visible = filterDishes(dishes, browse, now, t, dishName);
+  const selected = browse.selected.filter(id => dishes.some(dish => dish.id === id));
+  const hasFilters = Object.values(browse.filters).some(Boolean);
+  const toggle = (id: string) => setBrowse(current => ({
+    ...current,
+    selected: selected.includes(id) ? selected.filter(currentId => currentId !== id)
+      : selected.length < 2 ? [...selected, id] : selected,
+  }));
   return <main className="mobile-shell list-screen">
-    <MobileHeader title={t("Explora platos")} onBack={onBack}/>
+    <MobileHeader title={t('Explora platos')} onBack={onBack}/>
     <StepBar current={2}/>
     <div className="list-content">
-      <div className="inline-search"><Icon name="search"/><input value={term} onChange={e => setTerm(e.target.value)} aria-label={t("Filtrar resultados")}/><button aria-label={t('Borrar búsqueda')} onClick={() => setTerm('')}>×</button></div>
-      <div className="chips scroll">
-        {['Todos', ...cities].map(x => <button className={city === x ? 'active' : ''} aria-pressed={city === x} onClick={() => setCity(x)} key={x}>{t(x)}</button>)}
-        <button className={lowestPrice ? 'active' : ''} aria-pressed={lowestPrice} onClick={() => setLowestPrice(value => !value)}>{t("Precio ⌄")}</button>
-        <button className={openNow ? 'active' : ''} aria-pressed={openNow} onClick={() => setOpenNow(value => !value)}>{t("Abierto ahora")}</button>
+      <div className="inline-search">
+        <Icon name="search"/>
+        <input value={browse.query} onChange={event => setBrowse(current => ({ ...current, query: event.target.value }))} aria-label={t('Filtrar resultados')}/>
+        <button aria-label={t('Borrar búsqueda')} onClick={() => setBrowse(current => ({ ...current, query: '' }))}>×</button>
       </div>
-      <div className="results-heading"><div><span className="eyebrow">{t("Sabores del Atlántico")}</span><h1>{interpolate(visible.length === 1 ? '{count} opción para ti' : '{count} opciones para ti', { count: visible.length })}</h1></div><span className="region-tag">{interpolate('{count} municipios', { count: cities.length })}</span></div>
-      <p className="hint">{t("Selecciona hasta 2 opciones para compararlas.")}</p>
+      <SearchFilters dishes={dishes} filters={browse.filters}
+        onChange={change => setBrowse(current => ({ ...current, filters: { ...current.filters, ...change } }))}/>
+      <div className="results-heading">
+        <div><span className="eyebrow">{t('Sabores del Atlántico')}</span>
+          <h1>{interpolate(visible.length === 1 ? '{count} opción para ti' : '{count} opciones para ti', { count: visible.length })}</h1>
+        </div>
+        <label className="sort-control">{t('Ordenar por')}
+          <select value={browse.sort} onChange={event => setBrowse(current => ({ ...current, sort: event.target.value as SortOrder }))}>
+            <option value="catalog">{t('Orden del catálogo')}</option>
+            <option value="price">{t('Menor precio')}</option>
+            <option value="distance">{t('Mayor cercanía')}</option>
+          </select>
+        </label>
+      </div>
       <CurrencyNote/>
-      {!visible.length && <div className="empty-state"><Icon name="search"/><p>{t("No encontramos platos para esta búsqueda.")}</p></div>}
-      <div className="result-list">{visible.map(d => <ResultCard key={d.id} dish={d} selected={selected.includes(d.id)} onSelect={() => toggle(d.id)} onOpen={() => onDetail(d)}/>)}</div>
+      {visible.length > 0 && <p className="hint">{t('Selecciona hasta 2 opciones para compararlas.')}</p>}
+      {ready && !visible.length && <div className="empty-state empty-results">
+        <Icon name="search"/><h2>{t('No encontramos platos para esta búsqueda.')}</h2>
+        <p>{t('Quita un filtro o prueba con otra búsqueda.')}</p>
+        <button className="primary" onClick={() => setBrowse(initialSearch)}>{t('Limpiar filtros')}</button>
+      </div>}
+      {visible.length > 0 && hasFilters && <button className="reset-filters" onClick={() => setBrowse(current => ({ ...current, filters: {} }))}>{t('Limpiar filtros')}</button>}
+      <div className="result-list">
+        {visible.map(({ dish, status }) => <ResultCard key={dish.id} dish={dish} status={status} selected={selected.includes(dish.id)}
+          onSelect={() => toggle(dish.id)} onOpen={() => onDetail(dish)} onPhoto={onPhoto}/>)}
+      </div>
     </div>
-    <div className={`compare-dock ${selected.length ? 'show' : ''}`}><span><b>{selected.length}/2</b> {t("seleccionados")}</span><button disabled={selected.length < 2} onClick={() => onCompare(selected)}>{t("Comparar")} <Icon name="arrow" size={18}/></button></div>
+    <div className={`compare-dock ${selected.length ? 'show' : ''}`}>
+      <span><b>{selected.length}/2</b> {t('seleccionados')}</span>
+      <button disabled={selected.length < 2} onClick={onCompare}>{t('Comparar')} <Icon name="arrow" size={18}/></button>
+    </div>
   </main>;
 }
 
-function Compare({ selected, onBack, onDetail }: { selected: Dish[]; onBack: () => void; onDetail: (d: Dish) => void }) {
-  const { dishName, distance, price, t } = useLocale();
+function Compare({ selected, onBack, onDetail, onPhoto }: { selected: Dish[]; onBack: () => void; onDetail: (d: Dish) => void; onPhoto: OpenPhoto }) {
+  const { dishName, price, t } = useLocale();
   const items = selected;
   const nearest = items.length === 2 && items[0].distanceKm != null && items[1].distanceKm != null
     ? (items[0].distanceKm < items[1].distanceKm ? items[0].id : items[1].id) : null;
@@ -235,10 +373,10 @@ function Compare({ selected, onBack, onDetail }: { selected: Dish[]; onBack: () 
       <h1>{t("Dos sabores, datos claros")}</h1>
       <CurrencyNote/>
       <div className="compare-grid">{items.map(d => <article className="compare-card" key={d.id}>
-        <DishBlock dish={d} compact/>
+        <DishBlock dish={d} compact onPhoto={onPhoto}/>
         {(d.id === nearest || d.product.merchant.is_example) && <span className="best-tag">{t(d.id === nearest ? 'Más cerca' : 'Ejemplo')}</span>}
         <h2>{dishName(d)}</h2><p>{d.business}</p>
-        <dl><div><dt>{t("Precio")}</dt><dd>{price(d.price)}</dd></div><div><dt>{t("Horario")}</dt><dd>{t(d.hours)}</dd></div><div><dt>{t("Barrio")}</dt><dd>{d.barrio}</dd></div><div><dt>{t("Distancia")}</dt><dd>{distance(d)}</dd></div><div><dt>{t("Acceso")}</dt><dd>{t(d.access)}</dd></div></dl>
+        <dl><div><dt>{t("Precio")}</dt><dd>{price(d.price)}</dd></div><div><dt>{t("Horario")}</dt><dd>{t(d.hours)}</dd></div><div><dt>{t("Barrio")}</dt><dd>{d.barrio}</dd></div><div><dt>{t("Distancia")}</dt><dd><DishDistance dish={d}/></dd></div><div><dt>{t("Acceso")}</dt><dd>{t(d.access)}</dd></div></dl>
         <button onClick={() => onDetail(d)}>{t("Ver ficha")} <Icon name="arrow" size={17}/></button>
       </article>)}</div>
       <div className="trust-note"><Icon name="check"/><div><strong>{t("Información que da confianza")}</strong><p>{t(items.some(d => d.product.merchant.is_example) ? 'La comparación incluye fichas de ejemplo del prototipo.' : 'Los datos proceden de los negocios. Puedes consultar la fecha de actualización en cada ficha.')}</p></div></div>
@@ -246,7 +384,7 @@ function Compare({ selected, onBack, onDetail }: { selected: Dish[]; onBack: () 
   </main>;
 }
 
-function Detail({ dish, onBack, onMap, onReport }: { dish: Dish; onBack: () => void; onMap: () => void; onReport: () => void }) {
+function Detail({ dish, onBack, onMap, onReport, onPhoto }: { dish: Dish; onBack: () => void; onMap: () => void; onReport: () => void; onPhoto: OpenPhoto }) {
   const { language, locale, t, dishName, price, payment } = useLocale();
   const sample = dish.product.merchant.is_example;
   const lastUpdate = updatedText(dish.product.updated_at, locale);
@@ -254,19 +392,31 @@ function Detail({ dish, onBack, onMap, onReport }: { dish: Dish; onBack: () => v
     ? dish.product.description_en : dish.product.description;
   const descriptionLang = language === 'EN' && dish.product.description_en ? 'en' : 'es';
   return <main className="mobile-shell detail-screen">
-    <div className="detail-visual" style={{ background: dish.color }}>
+    <div className={`detail-visual ${dish.image ? 'has-photo' : ''}`} style={{ background: dish.color }}>
+      {dish.image && <PhotoTrigger dish={dish} onPhoto={onPhoto} className="detail-photo">
+        <img src={dish.image} alt=""/>
+      </PhotoTrigger>}
       <MobileHeader onBack={onBack} action={<LanguageToggle/>}/>
       <div className="detail-heading">
         <span className="hero-badge">{t(dish.businessType)}</span>
         <span className="detail-name">{dishName(dish)}</span>
       </div>
-      <i className="big-sun" aria-hidden="true"/>
+      {!dish.image && <i className="big-sun" aria-hidden="true"/>}
     </div>
     <StepBar current={4}/>
     <div className="detail-content">
       <div className="verified-line"><span><Icon name="check" size={16}/>{t(sample ? 'Ficha de ejemplo' : 'Datos del negocio')}</span><small>{dish.city}</small></div>
       <h1>{dishName(dish)}</h1>
-      <p className="business-name">{dish.business} · {dish.barrio}</p>
+      <p className="business-name">{dish.business} · {dish.barrio}, {dish.city}</p>
+      {dish.profile && <section className="dish-story">
+        <Icon name="map" size={21}/>
+        <div>
+          <h2>{t('Origen gastronómico')}</h2>
+          <strong>{t(dish.profile.origin)}</strong>
+          <p className="story-category">{t(dish.profile.category)}</p>
+          <p>{t(dish.profile.description)}</p>
+        </div>
+      </section>}
       {description && <p className="business-name" lang={descriptionLang}>{description}</p>}
       <div className="key-facts">
         <div><small>{t('Precio')}</small><b>{price(dish.price)}</b></div>
@@ -322,7 +472,7 @@ function MapScreen({ dish, route, origin, location, onBack, onDetail, onReport }
   </main>;
 }
 
-function Report({ dish, route, onBack, onComplete, onTrack }: { dish?: Dish; route?: FoodRoute; onBack: () => void; onComplete: (report: RecentReport) => void; onTrack: () => void }) {
+function Report({ dish, route, onBack, onComplete, onTrack, onPhoto }: { dish?: Dish; route?: FoodRoute; onBack: () => void; onComplete: (report: RecentReport) => void; onTrack: () => void; onPhoto: OpenPhoto }) {
   const { dishName, t } = useLocale();
   const subject = route?.name ?? dish?.business ?? '';
   const [type, setType] = useState<ReportKind>(route ? 'residuos' : 'horario');
@@ -363,7 +513,7 @@ function Report({ dish, route, onBack, onComplete, onTrack }: { dish?: Dish; rou
     <MobileHeader title={t(route ? 'Reportar residuos' : 'Reportar un dato')} onBack={onBack}/>
     <StepBar current={6}/>
     <div className="report-content"><span className="eyebrow">{t("Brújula Mesa Caribe")}</span><h1>{t(route ? 'Ayúdanos a cuidar esta ruta' : 'Ayúdanos a mantener esta ficha al día')}</h1>
-      {dish && !route ? <div className="report-business"><DishBlock dish={dish} compact/><div><span className="business-type">{t(dish.businessType)}</span><strong>{dishName(dish)}</strong><span>{dish.business}</span></div></div> : <p>{t(subject)}</p>}
+      {dish && !route ? <div className="report-business"><DishBlock dish={dish} compact onPhoto={onPhoto}/><div><span className="business-type">{t(dish.businessType)}</span><strong>{dishName(dish)}</strong><span>{dish.business}</span></div></div> : <p>{t(subject)}</p>}
       <form onSubmit={e => { e.preventDefault(); void send(); }}>
         {!route && <fieldset><legend>{t("¿Qué cambió?")}</legend><p>{t("Selecciona una opción")}</p>{(['horario','precio','dirección','disponibilidad','acceso'] as const).map(x => <label key={x} className={type === x ? 'active' : ''}><input type="radio" name="type" checked={type === x} onChange={() => setType(x)}/><span className="capitalize">{t(x)}</span><i>{type === x && <Icon name="check" size={15}/>}</i></label>)}</fieldset>}
         <label className="note-label"><strong>{t(route ? 'Punto de la ruta y hallazgo' : 'Nota opcional')}</strong><textarea value={note} onChange={e => setNote(e.target.value)} placeholder={t(route ? 'Indica en qué parada estaban los residuos…' : 'Cuéntanos qué dato viste diferente...')} maxLength={160} required={Boolean(route)}/><small>{note.length}/160</small></label>
@@ -397,7 +547,7 @@ function ProgramNav({ active, onNavigate }: { active: Screen; onNavigate: (scree
   </nav>;
 }
 
-function Vitrina({ dishes, onOpen, onSeller }: { dishes: Dish[]; onOpen: (dish: Dish) => void; onSeller: () => void }) {
+function Vitrina({ dishes, onOpen, onSeller, onPhoto }: { dishes: Dish[]; onOpen: (dish: Dish) => void; onSeller: () => void; onPhoto: OpenPhoto }) {
   const { dishName, interpolate, t } = useLocale();
   const [type, setType] = useState('Todos');
   const visible = type === 'Todos' ? dishes : dishes.filter(d => d.businessType === type);
@@ -410,7 +560,7 @@ function Vitrina({ dishes, onOpen, onSeller }: { dishes: Dish[]; onOpen: (dish: 
       <div className="chips">{['Todos', ...new Set(dishes.map(d => d.businessType))].map(x => <button className={type === x ? 'active' : ''} aria-pressed={type === x} onClick={() => setType(x)} key={x}>{t(x)}</button>)}</div>
       <div className="directory-meta"><strong>{interpolate('{count} negocios', { count: businesses })}</strong><span>{interpolate('en {count} municipios del Atlántico', { count: cities })}</span></div>
       <div className="business-grid">{visible.map(d => <article className="business-card" key={d.id}>
-        <button onClick={() => onOpen(d)}><DishBlock dish={d}/></button>
+        <DishBlock dish={d} onPhoto={onPhoto}/>
         <div><span className="business-type">{t(d.businessType)}</span><h2>{d.business}</h2><p><Icon name="pin" size={14}/>{d.city} · {d.barrio}</p><strong>{dishName(d)}</strong>{d.product.merchant.is_example && <span className="example-tag">{t("Ejemplo")}</span>}<button onClick={() => onOpen(d)}>{t("Ver ficha")} <Icon name="arrow" size={16}/></button></div>
       </article>)}</div>
       <div className="allies-card vendor-entry"><div><h2>{t("Panel del vendedor")}</h2><p>{t("Actualiza tus platos, horarios, precios y disponibilidad.")}</p></div><button onClick={onSeller}>{t("Entrar")} <Icon name="arrow"/></button></div>
@@ -418,7 +568,7 @@ function Vitrina({ dishes, onOpen, onSeller }: { dishes: Dish[]; onOpen: (dish: 
   </main>;
 }
 
-function RoutesHub({ routes, onRoute, onWeekend }: { routes: RouteCard[]; onRoute: (item: RouteCard) => void; onWeekend: () => void }) {
+function RoutesHub({ routes, onRoute, onWeekend, onPhoto }: { routes: RouteCard[]; onRoute: (item: RouteCard) => void; onWeekend: () => void; onPhoto: OpenPhoto }) {
   const { dishName, interpolate, t } = useLocale();
   const cities = new Set(routes.flatMap(({ route }) => route.geography.split(' · '))).size;
   return <main className="mobile-shell routes-hub">
@@ -427,7 +577,7 @@ function RoutesHub({ routes, onRoute, onWeekend }: { routes: RouteCard[]; onRout
     <div className="routes-content"><div className="route-summary"><Icon name="map"/><div><strong>{interpolate('{count} municipios en los recorridos', { count: cities })}</strong><span>{t("Elige una ruta y revisa sus paradas")}</span></div></div>
       <div className="routes-grid">{routes.map(({route, dish, color}, i) => {
         const count = route.stop_count_hint ?? route.stops.length;
-        return <article className="route-card" key={route.id}><div className="route-cover" style={{background:color}}>{dish?.image && <img src={dish.image} alt="" loading="lazy"/>}<span>{interpolate('Ruta {number}', { number: String(i + 1).padStart(2, '0') })}</span></div><div><span className="business-type">{route.geography}</span><h2>{t(route.name)}</h2><p><Icon name="clock" size={15}/>{route.duration}<i/> {interpolate(count === 1 ? '{count} parada' : '{count} paradas', { count })}</p>{(dish || route.stops[0]) && <div className="stop-preview"><b>1</b><span>{dish?.business ?? route.stops[0].name}<small>{dish ? dishName(dish) : t(route.stops[0].note ?? '')}</small></span></div>}{route.is_example && <span className="example-tag">{t("Ejemplo")}</span>}<button onClick={() => onRoute({route, dish, color})}>{t("Abrir recorrido")} <Icon name="arrow"/></button></div></article>;
+        return <article className="route-card" key={route.id}><div className="route-cover" style={{background:color}}>{dish?.image && <PhotoTrigger dish={dish} onPhoto={onPhoto} className="route-photo"><img src={dish.image} alt="" loading="lazy"/></PhotoTrigger>}<span>{interpolate('Ruta {number}', { number: String(i + 1).padStart(2, '0') })}</span></div><div><span className="business-type">{route.geography}</span><h2>{t(route.name)}</h2><p><Icon name="clock" size={15}/>{route.duration}<i/> {interpolate(count === 1 ? '{count} parada' : '{count} paradas', { count })}</p>{(dish || route.stops[0]) && <div className="stop-preview"><b>1</b><span>{dish?.business ?? route.stops[0].name}<small>{dish ? dishName(dish) : t(route.stops[0].note ?? '')}</small></span></div>}{route.is_example && <span className="example-tag">{t("Ejemplo")}</span>}<button onClick={() => onRoute({route, dish, color})}>{t("Abrir recorrido")} <Icon name="arrow"/></button></div></article>;
       })}</div>
       <button className="secondary-action" onClick={onWeekend}>{t("Consultar agenda del fin de semana")}</button>
     </div>
@@ -494,7 +644,7 @@ function Settings({ scale, setScale, assisted, setAssisted, onSave }: { scale: n
   </main>;
 }
 
-function Weekend({ dishes, events, onOpen, onBack }: { dishes: Dish[]; events: FoodEvent[]; onOpen: (dish: Dish) => void; onBack: () => void }) {
+function Weekend({ dishes, events, onOpen, onBack, onPhoto }: { dishes: Dish[]; events: FoodEvent[]; onOpen: (dish: Dish) => void; onBack: () => void; onPhoto: OpenPhoto }) {
   const { dishName, interpolate, locale, price, t } = useLocale();
   const { saturday, sunday } = upcomingWeekend();
   const offers = dishes.filter(dish => isWeekendOffer(dish.product));
@@ -506,7 +656,7 @@ function Weekend({ dishes, events, onOpen, onBack }: { dishes: Dish[]; events: F
     <div className="directory-content">
       {offers.length > 0 && <CurrencyNote/>}
       {offers.length ? <div className="business-grid">{offers.map(dish => <article className="business-card" key={dish.id}>
-        <button aria-label={interpolate('Ver {dish}', { dish: dishName(dish) })} onClick={() => onOpen(dish)}><DishBlock dish={dish}/></button>
+        <DishBlock dish={dish} onPhoto={onPhoto}/>
         <div><span className="business-type">{dish.city}</span><h2>{dishName(dish)}</h2><p>{dish.business} · {t(dish.hours)}</p><strong>{price(dish.price)}</strong>{dish.product.merchant.is_example && <span className="example-tag">{t("Ejemplo")}</span>}<button onClick={() => onOpen(dish)}>{t("Ver ficha")} <Icon name="arrow" size={16}/></button></div>
       </article>)}</div> : <div className="empty-state"><Icon name="clock"/><p>{t("Aún no hay platos programados para estas fechas.")}</p></div>}
       <section className="tracking-card"><span className="eyebrow">{t("Ferias y mercados")}</span><h2>{t("En la agenda")}</h2>
@@ -620,13 +770,12 @@ export default function App() {
   const [reportCode, setReportCode] = useState(() => window.location.hash.match(/^#reportes\/(.+)$/)?.[1] ?? '');
   const [location, setLocation] = useState('Barranquilla, Atlántico');
   const [origin, setOrigin] = useState<Origin | null>(null);
-  const [query, setQuery] = useState('');
-  const [openNow, setOpenNow] = useState(false);
-  const [searchVersion, setSearchVersion] = useState(0);
+  const [browse, setBrowse] = useState<SearchResults>(initialSearch);
+  const [zoomDishId, setZoomDishId] = useState<string>();
+  const photoTrigger = useRef<HTMLButtonElement | null>(null);
   const [dishId, setDishId] = useState<string>();
   const [routeId, setRouteId] = useState<string>();
   const [detailBack, setDetailBack] = useState<Screen>('results');
-  const [selected, setSelected] = useState<string[]>([]);
   const { language, interpolate, t } = useLocale();
   const [scale, setScale] = useState(() => (readStored(preferencesKey, {scale: 100}).scale || 100));
   const [assisted, setAssisted] = useState(() => Boolean(readStored(preferencesKey, {assisted: false}).assisted));
@@ -645,6 +794,18 @@ export default function App() {
     color: (route.catalog_position ? referenceRoutes[route.catalog_position - 1]?.color : undefined) ?? '#0F766E',
   }));
   const dish = dishes.find(item => item.id === dishId);
+  const zoomDish = dishes.find(item => item.id === zoomDishId);
+  function openPhoto(item: Dish, trigger: HTMLButtonElement) {
+    photoTrigger.current = trigger;
+    setZoomDishId(item.id);
+  }
+
+  function closePhoto() {
+    setZoomDishId(undefined);
+    const trigger = photoTrigger.current;
+    photoTrigger.current = null;
+    window.requestAnimationFrame(() => trigger?.focus({ preventScroll: true }));
+  }
   const route = routeCards.find(item => item.route.id === routeId)?.route;
 
   useEffect(() => observeSession(setSession), []);
@@ -664,21 +825,15 @@ export default function App() {
   }, [screen, catalog.reload]);
 
   function navigate(next: Screen) {
-    if (next === 'results') {
-      setQuery('');
-      setOpenNow(false);
-      setSearchVersion(value => value + 1);
-    }
+    if (next === 'results') setBrowse(initialSearch);
     if (screen === 'seller' && next !== 'seller') catalog.reload();
     const hash = next === 'seller' ? '#vendedor' : next === 'weekend' ? '#fin-de-semana' : next === 'ops' ? '#operacion' : '';
     if (window.location.hash !== hash) history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
     setScreen(next);
   }
 
-  function search(term: string, now = false) {
-    setQuery(term);
-    setOpenNow(now);
-    setSearchVersion(value => value + 1);
+  function search(query: string, filters: DishFilters = {}, sort: SortOrder = 'catalog') {
+    setBrowse({ query, filters, sort, selected: [] });
     setScreen('results');
   }
 
@@ -708,7 +863,7 @@ export default function App() {
       setLocation(label.trim());
       setOrigin(located ?? null);
       const zone = [...new Set(dishes.map(item => item.city))].find(city => normalize(label).includes(normalize(city)));
-      search(located || label === 'Atlántico' ? '' : zone ?? label.trim());
+      search(located || label === 'Atlántico' || zone ? '' : label.trim(), zone ? { city: zone } : {}, located ? 'distance' : 'catalog');
     }}
     onSearch={search} onNavigate={navigate}
   /></>;
@@ -729,21 +884,21 @@ export default function App() {
   }
 
   let content: React.ReactNode;
-  if (screen === 'home') content = <Home dishes={dishes} location={location} onSearch={search} onNavigate={navigate}/>;
-  else if (screen === 'results') content = <Results key={searchVersion} dishes={dishes} initialOpenNow={openNow} query={query} onBack={() => navigate('home')} onDetail={detail} onCompare={ids => { setSelected(ids); setScreen('compare'); }}/>;
-  else if (screen === 'compare') content = <Compare selected={selected.flatMap(id => dishes.find(d => d.id === id) ?? [])} onBack={() => setScreen('results')} onDetail={detail}/>;
-  else if (screen === 'detail' && dish) content = <Detail dish={dish} onBack={() => setScreen(detailBack)} onMap={() => setScreen('map')} onReport={() => setScreen('report')}/>;
+  if (screen === 'home') content = <Home dishes={dishes} browse={browse} location={location} onSearch={search} onNavigate={navigate} onPhoto={openPhoto}/>;
+  else if (screen === 'results') content = <Results dishes={dishes} ready={Boolean(catalog.data)} browse={browse} setBrowse={setBrowse} onBack={() => navigate('home')} onDetail={detail} onCompare={() => setScreen('compare')} onPhoto={openPhoto}/>;
+  else if (screen === 'compare') content = <Compare onPhoto={openPhoto} selected={browse.selected.flatMap(id => dishes.find(d => d.id === id) ?? [])} onBack={() => setScreen('results')} onDetail={detail}/>;
+  else if (screen === 'detail' && dish) content = <Detail dish={dish} onPhoto={openPhoto} onBack={() => setScreen(detailBack)} onMap={() => setScreen('map')} onReport={() => setScreen('report')}/>;
   else if (screen === 'map' && (dish || route)) content = <MapScreen dish={dish} route={route} origin={origin} location={location} onBack={() => setScreen(route ? 'routes' : 'detail')} onDetail={() => { setRouteId(undefined); setDetailBack(route ? 'routes' : detailBack); setScreen('detail'); }} onReport={() => setScreen('report')}/>;
-  else if (screen === 'report' && (dish || route)) content = <Report key={route?.id ?? dish?.id} dish={dish} route={route} onBack={() => setScreen(route ? 'map' : 'detail')} onComplete={remember} onTrack={() => navigate('compass')}/>;
-  else if (screen === 'vitrina') content = <Vitrina dishes={dishes} onOpen={detail} onSeller={() => navigate('seller')}/>;
-  else if (screen === 'routes') content = <RoutesHub routes={routeCards} onWeekend={() => navigate('weekend')} onRoute={({ route: selectedRoute, dish: featured }) => { setRouteId(selectedRoute.id); setDishId(featured?.id); setScreen('map'); }}/>;
+  else if (screen === 'report' && (dish || route)) content = <Report key={route?.id ?? dish?.id} onPhoto={openPhoto} dish={dish} route={route} onBack={() => setScreen(route ? 'map' : 'detail')} onComplete={remember} onTrack={() => navigate('compass')}/>;
+  else if (screen === 'vitrina') content = <Vitrina dishes={dishes} onPhoto={openPhoto} onOpen={detail} onSeller={() => navigate('seller')}/>;
+  else if (screen === 'routes') content = <RoutesHub routes={routeCards} onPhoto={openPhoto} onWeekend={() => navigate('weekend')} onRoute={({ route: selectedRoute, dish: featured }) => { setRouteId(selectedRoute.id); setDishId(featured?.id); setScreen('map'); }}/>;
   else if (screen === 'settings') content = <Settings scale={scale} setScale={setScale} assisted={assisted} setAssisted={setAssisted} onSave={() => saveStored(preferencesKey, {language, scale, assisted})}/>;
-  else if (screen === 'weekend') content = <Weekend dishes={dishes} events={catalog.data?.events ?? []} onOpen={detail} onBack={() => navigate('location')}/>;
+  else if (screen === 'weekend') content = <Weekend dishes={dishes} onPhoto={openPhoto} events={catalog.data?.events ?? []} onOpen={detail} onBack={() => navigate('location')}/>;
   else content = <Compass key={reportCode} reports={reports} initialCode={reportCode} onReport={() => search('')} onOps={() => navigate('ops')}/>;
   const screenLabels = {
     home: 'Inicio', results: 'Resultados', compare: 'Compara opciones', detail: 'Ver ficha',
     map: 'Ruta al sabor', report: 'Reportar un dato', vitrina: 'Vitrina del negocio', routes: 'Rutas del Sabor',
     compass: 'Brújula', settings: 'Idioma', weekend: 'Fin de semana',
   };
-  return <div className={`app-accessibility scale-${scale} ${assisted ? 'assisted-mode' : ''}`}><span className="sr-announcer" aria-live="polite">{assisted ? interpolate('Vista actual: {view}', { view: t(screenLabels[screen]) }) : ''}</span><ProgramNav active={screen} onNavigate={navigate}/>{connection}{content}</div>;
+  return <div className={`app-accessibility scale-${scale} ${assisted ? 'assisted-mode' : ''}`}><span className="sr-announcer" aria-live="polite">{assisted ? interpolate('Vista actual: {view}', { view: t(screenLabels[screen]) }) : ''}</span><ProgramNav active={screen} onNavigate={navigate}/>{connection}{content}{zoomDish?.image && <PhotoViewer dish={zoomDish} onClose={closePhoto}/>}</div>;
 }
