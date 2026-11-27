@@ -11,6 +11,13 @@ function isPublicKey(key) {
 }
 
 export default defineConfig(({ mode }) => {
+  const envPrefix = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY']
+  if (mode === 'demo') {
+    return {
+      envPrefix,
+      define: Object.fromEntries(envPrefix.map(name => [`import.meta.env.${name}`, 'undefined'])),
+    }
+  }
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const url = env.VITE_SUPABASE_URL?.trim()
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
@@ -24,5 +31,5 @@ export default defineConfig(({ mode }) => {
       throw new Error('La URL de Supabase debe usar HTTPS, excepto en el entorno local.')
     }
   }
-  return { envPrefix: ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY'] }
+  return { envPrefix }
 })

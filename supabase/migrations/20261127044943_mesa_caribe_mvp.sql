@@ -209,14 +209,22 @@ for update to authenticated using (
   exists (select 1 from public.mc_operators operator where operator.user_id = (select auth.uid()))
 );
 
--- Public visitors receive a tracking code. Only the operator can read the submitted text.
-create function public.mc_submit_report(p_product_id uuid, p_route_id uuid, p_kind text, p_details text)
+-- Keep the privileged report operations outside the schemas exposed by PostgREST.
+create schema mesa_caribe_private;
+revoke all on schema mesa_caribe_private from public, anon, authenticated;
+grant usage on schema mesa_caribe_private to anon, authenticated;
+
+-- Guests can submit a report. Only the operator can read the submitted text.
+create function mesa_caribe_private.submit_report(p_product_id uuid, p_route_id uuid, p_kind text, p_details text)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   report_id uuid;
   responsible text;
   note text := btrim(p_details);
 begin
+  if current_setting('role', true) is distinct from 'anon' and (select auth.uid()) is null then
+    raise exception 'Se requiere una sesión válida' using errcode = '42501';
+  end if;
   if note is null or char_length(note) not between 5 and 360 then
     raise exception 'El reporte debe tener entre 5 y 360 caracteres';
   end if;
@@ -247,16 +255,35 @@ begin
 end;
 $$;
 
-create function public.mc_track_report(p_report_id uuid)
+create function mesa_caribe_private.track_report(p_report_id uuid)
 returns table (
   id uuid, status text, assigned_role text, created_at timestamptz,
   first_response_at timestamptz, resolved_at timestamptz
 ) language sql stable security definer set search_path = '' as $$
   select r.id, r.status, r.assigned_role, r.created_at, r.first_response_at, r.resolved_at
-  from public.mc_reports r where r.id = p_report_id
+  from public.mc_reports r
+  where r.id = p_report_id
+    and (current_setting('role', true) = 'anon' or (select auth.uid()) is not null)
+$$;
+
+create function public.mc_submit_report(p_product_id uuid, p_route_id uuid, p_kind text, p_details text)
+returns uuid language sql security invoker set search_path = '' as $$
+  select mesa_caribe_private.submit_report(p_product_id, p_route_id, p_kind, p_details)
+$$;
+
+create function public.mc_track_report(p_report_id uuid)
+returns table (
+  id uuid, status text, assigned_role text, created_at timestamptz,
+  first_response_at timestamptz, resolved_at timestamptz
+) language sql stable security invoker set search_path = '' as $$
+  select * from mesa_caribe_private.track_report(p_report_id)
 $$;
 
 revoke all on function public.mc_set_product_timestamp(), public.mc_set_report_timestamp() from public, anon, authenticated;
+revoke all on function mesa_caribe_private.submit_report(uuid, uuid, text, text),
+  mesa_caribe_private.track_report(uuid) from public, anon, authenticated;
+grant execute on function mesa_caribe_private.submit_report(uuid, uuid, text, text),
+  mesa_caribe_private.track_report(uuid) to anon, authenticated;
 revoke all on function public.mc_submit_report(uuid, uuid, text, text),
   public.mc_track_report(uuid) from public, anon, authenticated;
 grant execute on function public.mc_submit_report(uuid, uuid, text, text),

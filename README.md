@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Vite muestra la URL local. Sin variables de Supabase, la aplicación abre en **modo demo** con negocios, precios y rutas ficticios. Los cambios de ese modo se guardan en el navegador. Puede probarse la siguiente secuencia:
+Vite muestra la URL local. Con Supabase configurado, `npm run dev` consulta la base de datos del proyecto. Para abrir las fichas, rutas y negocios ficticios, ejecuta `npm run demo`. Los cambios de la demo se guardan en el navegador. Puede probarse la siguiente secuencia:
 
 1. En **Panel vendedor**, elige un negocio y cambia el precio o la disponibilidad de un plato del fin de semana.
 2. Regresa al inicio y comprueba el cambio. Usa **Ver todos los platos** para comparar las dos fichas de chicharrón con yuca.
@@ -24,11 +24,11 @@ Vite muestra la URL local. Sin variables de Supabase, la aplicación abre en **m
 
 Proyecto piloto **Mesa_Caribe**. Referencia `tsfvviibzpjlxywrjcnp`.
 
-1. Aplica `supabase/migrations/20261126153000_mesa_caribe_mvp.sql` mediante el CLI desde un entorno autorizado. Verifica el destino con `--dry-run` antes de aplicar. Los siguientes comandos corresponden al CLI v3:
+1. El proyecto piloto ya tiene aplicadas las migraciones de `supabase/migrations/`. Para aplicar el mismo esquema a otro entorno autorizado, vincúlalo con el CLI y verifica el destino con `--dry-run`. Ejemplo con el CLI v3:
 
    ```bash
    supabase login
-   supabase link --project-ref tsfvviibzpjlxywrjcnp
+   supabase link --project-ref ID_DEL_PROYECTO
    supabase db push --remote --dry-run
    supabase db push --remote
    ```
